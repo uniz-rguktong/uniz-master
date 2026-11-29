@@ -20,6 +20,7 @@ uniz-master/
 │   └── *.sh                 # thin shims → ci/ or deploy/ (compat)
 ├── docs/
 │   ├── guides/              # UniZ-UI-Guidance.docx — trainer UI inventory by role
+│   ├── ui-guidance/         # design-rules.md + feature inventory
 │   ├── local/               # LOCAL_SETUP
 │   ├── architecture/        # topology, monitoring, scaling, URLs
 │   ├── api/postman/         # Postman collections + globals
