@@ -12,6 +12,8 @@
 
 This document is a **UI guidance** inventory: every portal feature and every user-facing action, organized by role. It is not an architecture or API reference.
 
+**Building or changing UI.** Follow [design-rules.md](./design-rules.md) for tokens, components, states, and PR screenshots. This guide is the feature inventory, not the design system.
+
 For each feature you will find: what it is, who can use it, how to open it (navigation + URL from `apps/uniz-portal/src/App.tsx` and admin section routes), every actionable control, and what happens when the control is used. Where a matching page exists under the institutional docs site, a link is included.
 
 > **Technical details.** Implementation and backend behaviour live in [UniZ docs](https://api-uniz.rguktong.in/docs/) (`apps/uniz-docs/`), especially [Roles](https://api-uniz.rguktong.in/docs/roles), [Action flows](https://api-uniz.rguktong.in/docs/system/action-flows), and the Student / Admin / Faculty guides. Prefer those pages for endpoints, storage, and deployment.

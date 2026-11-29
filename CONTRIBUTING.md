@@ -97,6 +97,10 @@ If deploy fails, check the **VPS Automated Deployment** workflow in GitHub Actio
 
 ---
 
+## UI changes
+
+Before changing components, pages, styles, tokens, assets, or user-facing copy, read and follow [docs/ui-guidance/design-rules.md](docs/ui-guidance/design-rules.md). Attach the required screenshots on the pull request (do not commit them).
+
 ## Coding standards
 
 - **TypeScript** — type-safe code; avoid `any` where possible.

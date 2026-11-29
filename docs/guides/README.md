@@ -2,6 +2,8 @@
 
 Campus user and trainer guide for portal UI features and actions by role.
 
+For rules on changing portal or landing UI (tokens, components, states, PR screenshots), see [docs/ui-guidance/design-rules.md](../ui-guidance/design-rules.md).
+
 | Artifact | Path |
 | --- | --- |
 | Word document | `UniZ-UI-Guidance.docx` |
