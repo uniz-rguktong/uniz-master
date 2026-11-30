@@ -280,7 +280,6 @@ for i in "${!SERVICES[@]}"; do
   {
     echo "DOCKER_ENV=false"
     echo "GATEWAY_URL=http://127.0.0.1:3000/api/v1"
-    echo "FORCE_GMAIL=true"
     echo "AUTH_SERVICE_URL=http://127.0.0.1:3001"
     echo "USER_SERVICE_URL=http://127.0.0.1:3002"
     echo "ACADEMICS_SERVICE_URL=http://127.0.0.1:3004"
