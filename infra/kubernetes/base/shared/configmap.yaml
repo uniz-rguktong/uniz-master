@@ -28,6 +28,5 @@ data:
   CLIENT_URL: "https://uniz.rguktong.in,https://www.uniz.rguktong.in,http://localhost:3000,http://localhost:5173"
   NEXT_PUBLIC_ASSETS_URL: "https://pub-d189280ec8be47c6a7f90812775baa54.r2.dev/landing-assets"
   REDIS_URL: "redis://uniz-redis:6379"
-  EMAIL_POOL: "your_email@example.com:your_app_password"
   VAPID_PUBLIC_KEY: "REPLACE_WITH_VAPID_PUBLIC_KEY"
   VAPID_PRIVATE_KEY: "REPLACE_WITH_VAPID_PRIVATE_KEY"

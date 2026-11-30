@@ -30,82 +30,71 @@ import {
   sanitizeLog,
 } from "@uniz/shared";
 
-const emailUser = process.env.EMAIL_USER;
-const emailPass = process.env.EMAIL_PASS;
-
 // --- PROVIDER SELECTION ---
+// AWS SES is the only mail provider. Production (DOCKER_ENV=true) requires SES
+// credentials and fails at startup without them. Outside production, SES is used
+// only when real credentials are set; otherwise emails are logged to the console.
 const isProduction = process.env.DOCKER_ENV === "true";
-const forceGmail = process.env.FORCE_GMAIL === "true";
+
+const accessKeyId =
+  process.env.PROD_AWS_ACCESS_KEY_NEWONE_AFTER_LEAK ||
+  process.env.AWS_ACCESS_KEY_ID ||
+  "";
+const secretAccessKey =
+  process.env.PROD_AWS_ACCESS_KEY_SECRET_NEWONE_AFTER_LEAK ||
+  process.env.AWS_SECRET_ACCESS_KEY ||
+  "";
+const hasSesCredentials =
+  accessKeyId.length > 0 &&
+  secretAccessKey.length > 0 &&
+  accessKeyId !== "placeholder" &&
+  secretAccessKey !== "placeholder";
+
+if (isProduction && !hasSesCredentials) {
+  throw new Error(
+    "[MAIL-SES] AWS credentials missing: AWS SES is required in production",
+  );
+}
 
 let sesTransporter: Transporter | null = null;
 
-if (isProduction && !forceGmail) {
-  try {
-    const accessKeyId =
-      process.env.PROD_AWS_ACCESS_KEY_NEWONE_AFTER_LEAK ||
-      process.env.AWS_ACCESS_KEY_ID;
-    const secretAccessKey =
-      process.env.PROD_AWS_ACCESS_KEY_SECRET_NEWONE_AFTER_LEAK ||
-      process.env.AWS_SECRET_ACCESS_KEY;
-    const region = process.env.AWS_REGION || "ap-south-1";
+if (hasSesCredentials) {
+  const sesClient = new sesv2.SESv2Client({
+    region: process.env.AWS_REGION || "ap-south-1",
+    credentials: { accessKeyId, secretAccessKey },
+  });
 
-    if (!accessKeyId || !secretAccessKey) {
-      throw new Error("AWS Credentials missing for SES production.");
-    }
+  sesTransporter = nodemailer.createTransport({
+    SES: {
+      sesClient,
+      SendEmailCommand: sesv2.SendEmailCommand,
+    },
+  } as any);
 
-    const sesClient = new sesv2.SESv2Client({
-      region,
-      credentials: {
-        accessKeyId,
-        secretAccessKey,
-      },
-    });
-
-    sesTransporter = nodemailer.createTransport({
-      SES: {
-        sesClient,
-        SendEmailCommand: sesv2.SendEmailCommand,
-      },
-    } as any);
-
-    console.log(
-      `[MAIL-SES] Production SES v3 Transporter Initialized with key prefix: ${accessKeyId.substring(0, 5)}...`,
-    );
-  } catch (error) {
-    console.error(`[MAIL-SES] initialization failed: ${error}`);
-  }
+  console.log(
+    `[MAIL-SES] SES v3 Transporter Initialized with key prefix: ${accessKeyId.substring(0, 5)}...`,
+  );
 }
 
-// --- GMAIL SETUP (Local / Fallback) ---
-// Used only when both EMAIL_USER and EMAIL_PASS are explicitly set.
-const gmailUser = (process.env.EMAIL_USER || "").trim();
-const gmailPass = (process.env.EMAIL_PASS || "").replace(/\s/g, "");
-const localGmailTransporter: Transporter | null =
-  gmailUser.length > 0 && gmailPass.length > 0
-    ? nodemailer.createTransport({
-        service: "gmail",
-        auth: { user: gmailUser, pass: gmailPass },
-      })
-    : null;
+// Local development without SES: emails are logged, not sent.
+const consoleTransporter: Transporter = nodemailer.createTransport({
+  jsonTransport: true,
+});
 
-const getTransporter = (): Transporter => {
-  if (sesTransporter) return sesTransporter;
-  if (localGmailTransporter) return localGmailTransporter;
-  throw new Error(
-    "No mail provider configured: set AWS SES credentials, or EMAIL_USER and EMAIL_PASS for local Gmail",
-  );
-};
+const getTransporter = (): Transporter => sesTransporter || consoleTransporter;
+
+export function activeMailProvider(): "SES" | "NONE" {
+  return sesTransporter ? "SES" : "NONE";
+}
 
 console.log(`[MAIL] Transporter Initialized.`);
 console.log(
-  `[MAIL] Active Provider: ${
-    sesTransporter ? "AWS SES" : localGmailTransporter ? "Gmail" : "none"
-  }`,
+  `[MAIL] Active Provider: ${sesTransporter ? "AWS SES" : "none (console log only)"}`,
 );
 
 // --- RESEND SETUP ---
 // --- EMAIL DELIVERY SETUP ---
-// Unified email sender using the Gmail Pool (Google Workspace / Organizational)
+// Unified email sender (AWS SES)
 const sendEmailUnified = async (options: {
   from: string;
   to: string;
@@ -114,7 +103,7 @@ const sendEmailUnified = async (options: {
   text?: string;
   attachments?: any[];
 }): Promise<boolean> => {
-  const provider = sesTransporter ? "SES" : localGmailTransporter ? "GMAIL" : "NONE";
+  const provider = sesTransporter ? "SES" : "NONE";
   try {
     const info = await getTransporter().sendMail({
       ...options,
@@ -200,7 +189,10 @@ export const sendLoginNotification = async (
     void rendered;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Login notification suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Login notification suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error) {
     console.error(`Failed to send login notification:`, error);
@@ -225,7 +217,10 @@ export const sendOutpassRequestNotification = async (
     void rendered;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Outpass notification suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Outpass notification suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error) {
     console.error(`Failed to send outpass request notification:`, error);
@@ -250,7 +245,10 @@ export const sendOutingRequestNotification = async (
     void rendered;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Outing notification suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Outing notification suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error) {
     console.error(`Failed to send outing request notification:`, error);
@@ -275,7 +273,10 @@ export const sendOutpassApprovalNotification = async (
     void rendered;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Outpass approval suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Outpass approval suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error) {
     return false;
@@ -299,7 +300,10 @@ export const sendOutingApprovalNotification = async (
     void rendered;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Outing approval suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Outing approval suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error) {
     return false;
@@ -318,7 +322,10 @@ export const sendCheckpointNotification = async (
     void rendered;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Checkpoint notification suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Checkpoint notification suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error) {
     return false;
@@ -335,7 +342,6 @@ export const sendResultEmail = async (
   grades: any[],
 ): Promise<boolean> => {
   try {
-
     const rendered = buildResultsEmail({
       name: name || username,
       semesterId,
@@ -370,7 +376,6 @@ export const sendAttendanceReportEmail = async (
   records: any[],
 ): Promise<boolean> => {
   try {
-
     const rendered = buildAttendanceEmail({
       name: name || username,
       semesterId,
@@ -387,7 +392,10 @@ export const sendAttendanceReportEmail = async (
     void pdfBuffer;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Attendance email suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Attendance email suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error: any) {
     console.error(`Failed to send attendance email:`, error.message);
@@ -504,7 +512,10 @@ export const sendPasswordChangeNotification = async (
     void rendered;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Password change alert suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Password change alert suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error) {
     return false;
@@ -528,7 +539,10 @@ export const sendProfileUpdateNotification = async (
     void rendered;
 
     // Disabled per user policy: only OTP-on-demand uses email
-    console.log("[MAIL] Profile update alert suppressed for %s", sanitizeLog(username));
+    console.log(
+      "[MAIL] Profile update alert suppressed for %s",
+      sanitizeLog(username),
+    );
     return true;
   } catch (error) {
     return false;

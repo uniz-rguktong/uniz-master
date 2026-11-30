@@ -2,26 +2,38 @@ import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
 import * as SES from "@aws-sdk/client-ses";
 
-// Environment-based Transporter Configuration
+// AWS SES is the only mail provider. Production requires SES credentials and
+// fails at startup without them. Outside production, SES is used only when real
+// credentials are set; otherwise emails are logged to the console.
 const isProduction = process.env.DOCKER_ENV === "true";
+
+const accessKeyId =
+  process.env.PROD_AWS_ACCESS_KEY_NEWONE_AFTER_LEAK ||
+  process.env.AWS_ACCESS_KEY_ID ||
+  "";
+const secretAccessKey =
+  process.env.PROD_AWS_ACCESS_KEY_SECRET_NEWONE_AFTER_LEAK ||
+  process.env.AWS_SECRET_ACCESS_KEY ||
+  "";
+const hasSesCredentials =
+  accessKeyId.length > 0 &&
+  secretAccessKey.length > 0 &&
+  accessKeyId !== "placeholder" &&
+  secretAccessKey !== "placeholder";
+
+if (isProduction && !hasSesCredentials) {
+  throw new Error(
+    "[Mail] AWS credentials missing: AWS SES is required in production",
+  );
+}
 
 let transporter: Transporter;
 
-if (isProduction) {
-  // Use AWS SES for Production
+if (hasSesCredentials) {
   const ses = new SES.SES({
     apiVersion: "2010-12-01",
     region: process.env.AWS_REGION || "ap-south-1",
-    credentials: {
-      accessKeyId:
-        process.env.PROD_AWS_ACCESS_KEY_NEWONE_AFTER_LEAK ||
-        process.env.AWS_ACCESS_KEY_ID ||
-        "",
-      secretAccessKey:
-        process.env.PROD_AWS_ACCESS_KEY_SECRET_NEWONE_AFTER_LEAK ||
-        process.env.AWS_SECRET_ACCESS_KEY ||
-        "",
-    },
+    credentials: { accessKeyId, secretAccessKey },
   });
 
   transporter = nodemailer.createTransport({
@@ -30,28 +42,17 @@ if (isProduction) {
       aws: SES,
     },
   } as any);
-  console.log("[Mail] Using AWS SES Production Transporter");
+  console.log("[Mail] Using AWS SES Transporter");
 } else {
-  // Local development: Gmail only when both EMAIL_USER and EMAIL_PASS are set.
-  const gmailUser = (process.env.EMAIL_USER || "").trim();
-  const gmailPass = (process.env.EMAIL_PASS || "").replace(/\s/g, "");
-  if (gmailUser && gmailPass) {
-    transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: { user: gmailUser, pass: gmailPass },
-    });
-    console.log("[Mail] Using Gmail Local Transporter");
-  } else {
-    // No provider configured: log messages instead of sending them.
-    transporter = nodemailer.createTransport({ jsonTransport: true });
-    console.log("[Mail] No mail provider configured; emails are logged only");
-  }
+  // Local development without SES: emails are logged, not sent.
+  transporter = nodemailer.createTransport({ jsonTransport: true });
+  console.log("[Mail] AWS SES not configured; emails are logged only");
 }
 
 const FROM_NAME = "uniZ Campus";
 const FROM_EMAIL = isProduction
   ? process.env.SES_FROM_EMAIL || "no-reply-ems@rguktong.in"
-  : process.env.EMAIL_USER || process.env.SES_FROM_EMAIL || "no-reply@localhost";
+  : process.env.SES_FROM_EMAIL || "no-reply@localhost";
 
 const SENDER = `"${FROM_NAME}" <${FROM_EMAIL}>`;
 

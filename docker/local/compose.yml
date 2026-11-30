@@ -38,7 +38,6 @@ x-common-env: &common-env
   AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-placeholder}
   AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-placeholder}
   SES_FROM_EMAIL: ${SES_FROM_EMAIL:-no-reply@localhost}
-  FORCE_GMAIL: "true"
   INSTITUTION_LOGO_URL: ${INSTITUTION_LOGO_URL:-https://example.com/logo.png}
 
 services:

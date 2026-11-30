@@ -33,91 +33,76 @@ import {
   type PreparedPlainNotice,
 } from "./plain-notice";
 
-const emailUser = process.env.EMAIL_USER;
-const emailPass = process.env.EMAIL_PASS;
-
 // Bulk result/attendance emails are suppressed per policy (only OTP-on-demand
 // uses email). When disabled we must NOT generate the per-student PDF — that was
 // pure wasted CPU (one discarded PDF per student on every publish).
 const RESULT_EMAILS_ENABLED = process.env.ENABLE_RESULT_EMAILS === "true";
 
 // --- PROVIDER SELECTION ---
+// AWS SES is the only mail provider. Production (DOCKER_ENV=true) requires SES
+// credentials and fails at startup without them. Outside production, SES is used
+// only when real credentials are set; otherwise emails are logged to the console.
 const isProduction = process.env.DOCKER_ENV === "true";
-const forceGmail = process.env.FORCE_GMAIL === "true";
+
+const accessKeyId =
+  process.env.PROD_AWS_ACCESS_KEY_NEWONE_AFTER_LEAK ||
+  process.env.AWS_ACCESS_KEY_ID ||
+  "";
+const secretAccessKey =
+  process.env.PROD_AWS_ACCESS_KEY_SECRET_NEWONE_AFTER_LEAK ||
+  process.env.AWS_SECRET_ACCESS_KEY ||
+  "";
+const hasSesCredentials =
+  accessKeyId.length > 0 &&
+  secretAccessKey.length > 0 &&
+  accessKeyId !== "placeholder" &&
+  secretAccessKey !== "placeholder";
+
+if (isProduction && !hasSesCredentials) {
+  throw new Error(
+    "[MAIL-SES] AWS credentials missing: AWS SES is required in production",
+  );
+}
 
 let sesTransporter: Transporter | null = null;
 
-if (isProduction && !forceGmail) {
-  try {
-    const accessKeyId =
-      process.env.PROD_AWS_ACCESS_KEY_NEWONE_AFTER_LEAK ||
-      process.env.AWS_ACCESS_KEY_ID;
-    const secretAccessKey =
-      process.env.PROD_AWS_ACCESS_KEY_SECRET_NEWONE_AFTER_LEAK ||
-      process.env.AWS_SECRET_ACCESS_KEY;
-    const region = process.env.AWS_REGION || "ap-south-1";
+if (hasSesCredentials) {
+  const sesClient = new sesv2.SESv2Client({
+    region: process.env.AWS_REGION || "ap-south-1",
+    credentials: { accessKeyId, secretAccessKey },
+  });
 
-    if (!accessKeyId || !secretAccessKey) {
-      throw new Error("AWS Credentials missing for SES production.");
-    }
+  sesTransporter = nodemailer.createTransport({
+    SES: {
+      sesClient,
+      SendEmailCommand: sesv2.SendEmailCommand,
+    },
+  } as any);
 
-    const sesClient = new sesv2.SESv2Client({
-      region,
-      credentials: {
-        accessKeyId,
-        secretAccessKey,
-      },
-    });
-
-    sesTransporter = nodemailer.createTransport({
-      SES: {
-        sesClient,
-        SendEmailCommand: sesv2.SendEmailCommand,
-      },
-    } as any);
-
-    console.log(
-      `[MAIL-SES] Production SES v3 Transporter Initialized with key prefix: ${accessKeyId.substring(0, 5)}...`,
-    );
-  } catch (error) {
-    console.error(`[MAIL-SES] initialization failed: ${error}`);
-  }
+  console.log(
+    `[MAIL-SES] SES v3 Transporter Initialized with key prefix: ${accessKeyId.substring(0, 5)}...`,
+  );
 }
 
-// --- GMAIL SETUP (Local / Fallback) ---
-// Gmail is the non-production fallback. Without both EMAIL_USER and EMAIL_PASS it stays disabled;
-// production uses SES and does not substitute a built-in password.
-const gmailUser = (process.env.EMAIL_USER || "").trim();
-const gmailPass = (process.env.EMAIL_PASS || "").replace(/\s/g, "");
-const localGmailTransporter: Transporter | null =
-  gmailUser.length > 0 && gmailPass.length > 0
-    ? nodemailer.createTransport({
-        service: "gmail",
-        auth: { user: gmailUser, pass: gmailPass },
-      })
-    : null;
+// Local development without SES: emails are logged, not sent.
+const consoleTransporter: Transporter = nodemailer.createTransport({
+  jsonTransport: true,
+});
 
-const getTransporter = (): Transporter | null => {
-  if (sesTransporter) return sesTransporter;
-  return localGmailTransporter;
-};
+const getTransporter = (): Transporter => sesTransporter || consoleTransporter;
 
-export function activeMailProvider(): "SES" | "GMAIL" | "NONE" {
-  if (sesTransporter) return "SES";
-  if (localGmailTransporter) return "GMAIL";
-  return "NONE";
+export function activeMailProvider(): "SES" | "NONE" {
+  return sesTransporter ? "SES" : "NONE";
 }
 
 console.log(`[MAIL] Transporter Initialized.`);
 console.log(
-  `[MAIL] Active Provider: ${
-    sesTransporter ? "AWS SES" : localGmailTransporter ? "Gmail" : "none"
-  }`,
+  `[MAIL] Active Provider: ${sesTransporter ? "AWS SES" : "none (console log only)"}`,
 );
 
 // --- RESEND SETUP ---
 // --- EMAIL DELIVERY SETUP ---
-// Unified email sender using the Gmail Pool (Google Workspace / Organizational)
+// Unified email sender (AWS SES)
 const sendEmailUnified = async (options: {
   from: string;
   to: string;
@@ -128,12 +113,6 @@ const sendEmailUnified = async (options: {
 }): Promise<boolean> => {
   const provider = activeMailProvider();
   const transporter = getTransporter();
-  if (!transporter) {
-    console.error(
-      `[MAIL-ERROR] [${provider}] Delivery failed for ${options.to}: no mail provider configured`,
-    );
-    return false;
-  }
   try {
     const info = await transporter.sendMail({
       ...options,
@@ -357,7 +336,6 @@ export const sendResultEmail = async (
   grades: any[],
 ): Promise<boolean> => {
   try {
-
     // Skip the expensive PDF generation entirely while emails are suppressed.
     if (!RESULT_EMAILS_ENABLED) {
       console.log(`[MAIL] Result email suppressed for ${username}`);
@@ -397,7 +375,6 @@ export const sendAttendanceReportEmail = async (
   records: any[],
 ): Promise<boolean> => {
   try {
-
     // Skip the expensive PDF generation entirely while emails are suppressed.
     if (!RESULT_EMAILS_ENABLED) {
       console.log(`[MAIL] Attendance email suppressed for ${username}`);
