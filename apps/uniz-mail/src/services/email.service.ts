@@ -77,21 +77,31 @@ if (isProduction && !forceGmail) {
 }
 
 // --- GMAIL SETUP (Local / Fallback) ---
-const localGmailTransporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER || "noreplycampusschield@gmail.com",
-    pass: (process.env.EMAIL_PASS || "acix rfbi kujh xwtj").replace(/\s/g, ""),
-  },
-});
+// Used only when both EMAIL_USER and EMAIL_PASS are explicitly set.
+const gmailUser = (process.env.EMAIL_USER || "").trim();
+const gmailPass = (process.env.EMAIL_PASS || "").replace(/\s/g, "");
+const localGmailTransporter: Transporter | null =
+  gmailUser.length > 0 && gmailPass.length > 0
+    ? nodemailer.createTransport({
+        service: "gmail",
+        auth: { user: gmailUser, pass: gmailPass },
+      })
+    : null;
 
-const getTransporter = () => {
+const getTransporter = (): Transporter => {
   if (sesTransporter) return sesTransporter;
-  return localGmailTransporter;
+  if (localGmailTransporter) return localGmailTransporter;
+  throw new Error(
+    "No mail provider configured: set AWS SES credentials, or EMAIL_USER and EMAIL_PASS for local Gmail",
+  );
 };
 
 console.log(`[MAIL] Transporter Initialized.`);
-console.log(`[MAIL] Active Provider: ${sesTransporter ? "AWS SES" : "Gmail"}`);
+console.log(
+  `[MAIL] Active Provider: ${
+    sesTransporter ? "AWS SES" : localGmailTransporter ? "Gmail" : "none"
+  }`,
+);
 
 // --- RESEND SETUP ---
 // --- EMAIL DELIVERY SETUP ---
@@ -104,7 +114,7 @@ const sendEmailUnified = async (options: {
   text?: string;
   attachments?: any[];
 }): Promise<boolean> => {
-  const provider = sesTransporter ? "SES" : "GMAIL";
+  const provider = sesTransporter ? "SES" : localGmailTransporter ? "GMAIL" : "NONE";
   try {
     const info = await getTransporter().sendMail({
       ...options,

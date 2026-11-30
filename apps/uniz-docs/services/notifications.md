@@ -62,6 +62,6 @@ Results and attendance stay suppressed unless `ENABLE_RESULT_EMAILS=true`. Outpa
 
 ## Env
 
-`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `EMAIL_USER` / pool, `AWS_*` (SES optional), `FORCE_GMAIL`, `DATABASE_URL` / `NOTIFICATION_DATABASE_URL`, `REDIS_URL`, `INTERNAL_SECRET`, `JWT_SECURITY_KEY`.
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `AWS_*` and `SES_FROM_EMAIL` (SES, the production mail provider), `EMAIL_USER` / `EMAIL_PASS` (local-only Gmail fallback, used only when both are set), `FORCE_GMAIL`, `DATABASE_URL` / `NOTIFICATION_DATABASE_URL`, `REDIS_URL`, `INTERNAL_SECRET`, `JWT_SECURITY_KEY`.
 
 Do **not** fold this into user-service casually — mail/push failure modes should stay isolated from profile reads.

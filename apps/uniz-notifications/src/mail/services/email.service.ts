@@ -85,17 +85,15 @@ if (isProduction && !forceGmail) {
 }
 
 // --- GMAIL SETUP (Local / Fallback) ---
-// Gmail is the non-production fallback. Without EMAIL_PASS it stays disabled;
+// Gmail is the non-production fallback. Without both EMAIL_USER and EMAIL_PASS it stays disabled;
 // production uses SES and does not substitute a built-in password.
+const gmailUser = (process.env.EMAIL_USER || "").trim();
 const gmailPass = (process.env.EMAIL_PASS || "").replace(/\s/g, "");
 const localGmailTransporter: Transporter | null =
-  gmailPass.length > 0
+  gmailUser.length > 0 && gmailPass.length > 0
     ? nodemailer.createTransport({
         service: "gmail",
-        auth: {
-          user: process.env.EMAIL_USER || "noreplycampusschield@gmail.com",
-          pass: gmailPass,
-        },
+        auth: { user: gmailUser, pass: gmailPass },
       })
     : null;
 

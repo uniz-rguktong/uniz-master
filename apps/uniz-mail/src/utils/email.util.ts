@@ -32,21 +32,26 @@ if (isProduction) {
   } as any);
   console.log("[Mail] Using AWS SES Production Transporter");
 } else {
-  // Use Gmail for Local Development
-  transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.EMAIL_USER || "noreplycampusschield@gmail.com",
-      pass: process.env.EMAIL_PASS || "acix rfbi kujh xwtj",
-    },
-  });
-  console.log("[Mail] Using Gmail Local Transporter");
+  // Local development: Gmail only when both EMAIL_USER and EMAIL_PASS are set.
+  const gmailUser = (process.env.EMAIL_USER || "").trim();
+  const gmailPass = (process.env.EMAIL_PASS || "").replace(/\s/g, "");
+  if (gmailUser && gmailPass) {
+    transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: gmailUser, pass: gmailPass },
+    });
+    console.log("[Mail] Using Gmail Local Transporter");
+  } else {
+    // No provider configured: log messages instead of sending them.
+    transporter = nodemailer.createTransport({ jsonTransport: true });
+    console.log("[Mail] No mail provider configured; emails are logged only");
+  }
 }
 
 const FROM_NAME = "uniZ Campus";
 const FROM_EMAIL = isProduction
   ? process.env.SES_FROM_EMAIL || "no-reply-ems@rguktong.in"
-  : process.env.EMAIL_USER || "noreplycampusschield@gmail.com";
+  : process.env.EMAIL_USER || process.env.SES_FROM_EMAIL || "no-reply@localhost";
 
 const SENDER = `"${FROM_NAME}" <${FROM_EMAIL}>`;
 
