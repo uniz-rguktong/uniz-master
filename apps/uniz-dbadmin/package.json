@@ -17,14 +17,14 @@
     "express": "^4.21.0",
     "express-rate-limit": "^8.7.5",
     "helmet": "^7.1.0",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.6",
-    "@types/node": "^26.6.10",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "prisma": "^6.4.1",
     "ts-node": "^10.9.2",
