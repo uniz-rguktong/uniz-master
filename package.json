@@ -45,7 +45,7 @@
     "vault:vps:status": "bash ./scripts/ops/vps-vault.sh status",
     "sem-reg:dry-run": "TS_NODE_TRANSPILE_ONLY=1 ts-node --compiler-options '{\"module\":\"commonjs\"}' scripts/ops/import-sem-reg.ts",
     "sem-reg:import:local": "TS_NODE_TRANSPILE_ONLY=1 ts-node --compiler-options '{\"module\":\"commonjs\"}' scripts/ops/import-sem-reg.ts --apply --approve",
-    "watch": "ssh -t -o StrictHostKeyChecking=no root@${VPS_HOST:-76.13.241.174} \"watch -n 1 'kubectl get hpa; echo; kubectl get pods'\"",
+    "watch": "ssh -t -o StrictHostKeyChecking=no ${VPS_USER:-root}@${VPS_HOST:?Set VPS_HOST to the VPS hostname or IP} \"watch -n 1 'kubectl get hpa; echo; kubectl get pods'\"",
     "smoke": "bash ./scripts/ops/post-deploy-smoke.sh",
     "audit:responsive": "node scripts/responsive-audit/audit.mjs",
     "hpa:drill": "CONFIRM=1 bash ./scripts/ops/test-hpa-autoscale.sh",

@@ -252,7 +252,9 @@ for i in "${!SERVICES[@]}"; do
   cp secrets.env "$path/.env"
   [ -n "$(tail -c1 "$path/.env" 2>/dev/null)" ] && printf '\n' >> "$path/.env"
 
-  robust_sed 's/76.13.241.174/127.0.0.1/g' "$path/.env"
+  if [ -n "${VPS_IP:-}" ]; then
+    robust_sed "s/${VPS_IP}/127.0.0.1/g" "$path/.env"
+  fi
   robust_sed 's/uniz-redis/127.0.0.1/g' "$path/.env"
   robust_sed 's/uniz-postgres/127.0.0.1/g' "$path/.env"
   robust_sed 's/api-uniz.rguktong.in/127.0.0.1:3000/g' "$path/.env"

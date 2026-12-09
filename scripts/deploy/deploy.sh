@@ -1012,7 +1012,8 @@ else
   git push origin "$CURRENT_BRANCH"
 
   echo "[SSH] Dispatching $CURRENT_BRANCH to VPS..."
-  ssh -o StrictHostKeyChecking=no root@76.13.241.174 << EOF
+  VPS_SSH_TARGET="${VPS_SSH_TARGET:-${VPS_USER:-root}@${VPS_HOST:?Set VPS_HOST to the VPS hostname or IP}}"
+  ssh -o StrictHostKeyChecking=no "$VPS_SSH_TARGET" << EOF
     export WORK_DIR="/root/uniz-master-$CURRENT_BRANCH"
     if [ ! -d "\$WORK_DIR" ]; then
       echo "[Setup] Creating isolated directory for $CURRENT_BRANCH..."

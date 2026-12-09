@@ -1,4 +1,9 @@
 #!/bin/bash
+set -euo pipefail
+
+VPS_USER="${VPS_USER:-root}"
+VPS_HOST="${VPS_HOST:?Set VPS_HOST to the VPS hostname or IP}"
+VPS_WORK_DIR="${VPS_WORK_DIR:-/root/uniz-master}"
 
 SERVICES=(
   "uniz-gateway:uniz-gateway:uniz-gateway"
@@ -19,7 +24,7 @@ echo "[Push] Starting Full System Redeploy on VPS..."
 for item in "${SERVICES[@]}"; do
   IFS=':' read -r IMAGE DIR DEPLOY <<< "$item"
   echo "[Build] Building and Deploying $DEPLOY..."
-  ssh -o StrictHostKeyChecking=no root@76.13.241.174 "cd /root/uniz-master && docker build -t $IMAGE:local apps/$DIR && docker save $IMAGE:local | /usr/local/bin/k3s ctr images import - && kubectl rollout restart deployment $DEPLOY"
+  ssh -o StrictHostKeyChecking=no "${VPS_USER}@${VPS_HOST}" "cd \"$VPS_WORK_DIR\" && docker build -t $IMAGE:local apps/$DIR && docker save $IMAGE:local | /usr/local/bin/k3s ctr images import - && kubectl rollout restart deployment $DEPLOY"
 done
 
 echo "[OK] All services successfully rolled out!"
