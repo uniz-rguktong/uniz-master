@@ -180,6 +180,7 @@ function consoleOwner(text) {
 function navigationOwner(actual, expected) {
   if (actual === "/admin" && expected.startsWith("/admin/")) return "auth-redirect";
   if (actual === "/" && expected === "/this-page-does-not-exist") return "auth-redirect";
+  if (actual === "/student/signin" && expected === "/set-password") return "auth-redirect";
   return null;
 }
 

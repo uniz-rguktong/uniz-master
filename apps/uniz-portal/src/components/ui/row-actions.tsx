@@ -98,7 +98,7 @@ export function RowActions({
         type="button"
         variant="ghost"
         size="icon"
-        className="h-9 w-9"
+        className="h-9 w-9 max-[639px]:h-10 max-[639px]:w-10"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
