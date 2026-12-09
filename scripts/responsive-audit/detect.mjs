@@ -210,7 +210,8 @@ export function detectLayout(opts) {
 
     const pos = style.position;
     if ((pos === "fixed" || pos === "sticky") && rect.height >= 24 && rect.height <= vh * 0.45 && rect.width > vw * 0.4) {
-      bars.push({ el, rect, pos, owner });
+      const barOwner = el.matches("nav.fixed.bottom-0") ? "student-bottom-nav" : owner;
+      bars.push({ el, rect, pos, owner: barOwner });
     }
   }
 
