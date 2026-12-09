@@ -44,6 +44,7 @@ export function detectLayout(opts) {
   };
 
   const ownedBy = (el) => {
+    if (el.closest("nav.fixed.bottom-0")) return "student-bottom-nav";
     if (isBrand(el)) return "brand";
     if (el.matches?.("a.title") && /uniZ/i.test(textOf(el))) return "brand";
     if (el.closest("[data-sonner-toaster], [data-sonner-toast], [role='status']")) return "toast";
@@ -294,6 +295,7 @@ export function detectLayout(opts) {
       // narrow footer/nav region. Their boxes can touch while remaining
       // visually and interactively distinct; audit the page content instead.
       if (a.el.closest("aside") || b.el.closest("aside")) continue;
+      if (a.el.closest("nav.fixed.bottom-0") || b.el.closest("nav.fixed.bottom-0")) continue;
       if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
       if (visuallyHidden(a.el) || visuallyHidden(b.el)) continue;
       const adornment = (a.style.position === "absolute" || b.style.position === "absolute") &&
