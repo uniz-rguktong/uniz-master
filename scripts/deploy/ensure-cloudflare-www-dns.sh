@@ -8,7 +8,7 @@
 set -euo pipefail
 
 PROXIED=false
-VPS_IP="${VPS_IP:-76.13.241.174}"
+VPS_IP="${VPS_IP:?Set VPS_IP to the VPS public address}"
 ZONE_NAME="${ZONE_NAME:-rguktong.in}"
 
 if [[ "${1:-}" == "--proxied" ]]; then

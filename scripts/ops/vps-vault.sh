@@ -24,7 +24,7 @@ usage() {
 Usage: ./scripts/ops/vps-vault.sh <command> [args]
 
 Configure (in secrets.env on your laptop, never commit):
-  UNIZ_VPS_HOST=76.13.241.174
+  UNIZ_VPS_HOST=your-vps-host
   UNIZ_VPS_USER=root
   UNIZ_VPS_SSH_KEY=\$HOME/.ssh/your_deploy_key
 

@@ -2,6 +2,7 @@ const { execSync } = require("child_process");
 
 // --- START ---
 const CONCURRENCY = parseInt(process.env.CONCURRENCY || "50", 10);
+const VPS_SSH_TARGET = process.env.VPS_SSH_TARGET || (() => { throw new Error("Set VPS_SSH_TARGET, for example root@your-vps-host"); })();
 const API_URL = "https://api-uniz.rguktong.in";
 const FRONTEND_URL = "https://portal.uniz.rguktong.in";
 const LANDING_URL = "https://uniz.rguktong.in";
@@ -14,7 +15,7 @@ function runDbQuery(db, query) {
   try {
     // Escape double quotes for the shell and for the remote shell
     const safeQuery = query.replace(/"/g, '\\\\\\"');
-    const cmd = `ssh -o StrictHostKeyChecking=no root@76.13.241.174 "docker exec uniz-postgres psql -U uniz_admin -d ${db} -t -A -c \\"${safeQuery}\\""`;
+    const cmd = `ssh -o StrictHostKeyChecking=no ${VPS_SSH_TARGET} "docker exec uniz-postgres psql -U uniz_admin -d ${db} -t -A -c \\"${safeQuery}\\""`;
     const out = execSync(cmd, { stdio: "pipe" }).toString().trim();
     return out;
   } catch (e) {

@@ -4,7 +4,7 @@
 
 **Prod API base:** `https://api-uniz.rguktong.in/api/v1`  
 **Portal:** `https://uniz.rguktong.in`  
-**VPS:** Mumbai (`76.13.241.174`) — same country as users  
+**VPS:** Mumbai (`<vps-public-ip>`) — same country as users
 **Path today:** Browser → Cloudflare edge → **Tunnel** → nginx → k8s gateway → service
 
 ---
@@ -108,7 +108,7 @@ export INSECURE_SSL=1
 python3 scripts/ops/audit-auth-latency.py
 
 # Origin (server only — confirms backend is fast)
-ssh root@76.13.241.174
+ssh root@<vps-host>
 BASE_URL=https://127.0.0.1/api/v1 TOKEN='...' python3 scripts/ops/audit-auth-latency.py
 ```
 
