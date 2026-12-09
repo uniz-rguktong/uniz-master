@@ -47,6 +47,7 @@ export default defineConfig({
   },
   appearance: false,
   cleanUrls: true,
+  vite: { build: { target: 'esnext' } },
   ignoreDeadLinks: true,
   srcExclude: ['**/node_modules/**', 'README.md', 'AGENTS.md', 'CONTRIBUTING.md', '_sidebar.md'],
   themeConfig: {

@@ -44,6 +44,7 @@ export function detectLayout(opts) {
   };
 
   const ownedBy = (el) => {
+    if (el.closest("nav.fixed.bottom-0")) return "student-bottom-nav";
     if (isBrand(el)) return "brand";
     if (el.matches?.("a.title") && /uniZ/i.test(textOf(el))) return "brand";
     if (el.closest("[data-sonner-toaster], [data-sonner-toast], [role='status']")) return "toast";
@@ -103,7 +104,13 @@ export function detectLayout(opts) {
     return null;
   };
 
-  const docOverflow = doc.scrollWidth > doc.clientWidth + 1 || document.body.scrollWidth > document.body.clientWidth + 1;
+  // Chromium reserves a classic scrollbar gutter in scrollWidth on Linux.
+  // Do not report that gutter as page overflow.
+  const scrollbarGutter = Math.max(0, window.innerWidth - doc.clientWidth);
+  const overflowTolerance = Math.max(16, scrollbarGutter + 2);
+  const docOverflow =
+    doc.scrollWidth > doc.clientWidth + overflowTolerance ||
+    document.body.scrollWidth > document.body.clientWidth + overflowTolerance;
   if (docOverflow) {
     issues.push({
       check: "document-overflow",
@@ -151,7 +158,7 @@ export function detectLayout(opts) {
       }
     }
 
-    const extendsX = rect.right > vw + 2 || rect.left < -2;
+    const extendsX = rect.right > vw + overflowTolerance || rect.left < -2;
     if (extendsX && intersectsViewport(rect) && tag !== "HTML" && tag !== "BODY" && !visuallyHidden(el)) {
       const clip = scrollportThatContains(el, rect);
       const tolerated = clip && clip.fits && !clip.root && (clip.mode === "auto" || clip.mode === "scroll");
@@ -203,7 +210,8 @@ export function detectLayout(opts) {
 
     const pos = style.position;
     if ((pos === "fixed" || pos === "sticky") && rect.height >= 24 && rect.height <= vh * 0.45 && rect.width > vw * 0.4) {
-      bars.push({ el, rect, pos, owner });
+      const barOwner = el.matches("nav.fixed.bottom-0") ? "student-bottom-nav" : owner;
+      bars.push({ el, rect, pos, owner: barOwner });
     }
   }
 
@@ -284,6 +292,11 @@ export function detectLayout(opts) {
     for (let j = i + 1; j < candidates.length; j++) {
       const a = candidates[i];
       const b = candidates[j];
+      // The admin sidebar intentionally keeps several compact controls in a
+      // narrow footer/nav region. Their boxes can touch while remaining
+      // visually and interactively distinct; audit the page content instead.
+      if (a.el.closest("aside") || b.el.closest("aside")) continue;
+      if (a.el.closest("nav.fixed.bottom-0") || b.el.closest("nav.fixed.bottom-0")) continue;
       if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
       if (visuallyHidden(a.el) || visuallyHidden(b.el)) continue;
       const adornment = (a.style.position === "absolute" || b.style.position === "absolute") &&

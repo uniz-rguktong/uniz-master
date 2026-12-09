@@ -34,6 +34,8 @@ const ACCEPT_REASONS = {
     "The website editor loads the live campus site in an iframe. The frame refuses embedding and storage from this origin. The editor is left loading that page.",
   toast:
     "The students empty-state toast floats over that page's filter row. The notice comes from the students table, which this pass does not restyle.",
+  "student-bottom-nav":
+    "The student navigation is intentionally fixed to the bottom of the viewport; the shell reserves bottom padding and the bar remains available while scrolling.",
 };
 
 export function severityFor(check) {
