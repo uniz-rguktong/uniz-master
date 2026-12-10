@@ -15,8 +15,13 @@ export type EngineeringBranch = (typeof ENGINEERING_BRANCHES)[number];
 /** Maps full department names (and legacy codes) to canonical branch codes. */
 export const BRANCH_NAME_MAP: Record<string, EngineeringBranch | string> = {
   "COMPUTER SCIENCE AND ENGINEERING": "CSE",
+  "COMPUTER SCIENCE & ENGINEERING": "CSE",
   "ELECTRONICS AND COMMUNICATION ENGINEERING": "ECE",
+  "ELECTRONICS AND COMMUNICATIONS ENGINEERING": "ECE",
+  "ELECTRONICS & COMMUNICATION ENGINEERING": "ECE",
+  "ELECTRONICS & COMMUNICATIONS ENGINEERING": "ECE",
   "ELECTRICAL AND ELECTRONICS ENGINEERING": "EEE",
+  "ELECTRICAL & ELECTRONICS ENGINEERING": "EEE",
   "MECHANICAL ENGINEERING": "MECH",
   "CIVIL ENGINEERING": "CIVIL",
   "CHEMICAL ENGINEERING": "CHEM",
@@ -46,7 +51,7 @@ const PLACEHOLDER_BRANCH_VALUES = new Set([
 ]);
 
 export function normalizeBranchCode(name: string): string {
-  const trimmed = (name || "").trim();
+  const trimmed = (name || "").trim().replace(/\s+/g, " ");
   if (!trimmed) return "";
   const upper = trimmed.toUpperCase();
   return BRANCH_NAME_MAP[upper] || trimmed;

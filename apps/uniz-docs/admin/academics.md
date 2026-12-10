@@ -231,6 +231,23 @@ Add one row per student. Do not change the column headers.
 
     Send the file as `multipart/form-data` with the field name `file`. A successful upload returns a `jobId` you can use with the progress endpoint to track background processing.
 
+### Batch imports from the registrar workbook
+
+For a complete cohort file, run the ops importer on the deployment host. It accepts the registrar layout (`ID`, `Student Name`, `Father Name`, `Department`, `Section`) and is safe to re-run.
+
+```bash
+node scripts/ops/import-students.js --file "/root/O21 Students Data.xlsx"
+node scripts/ops/import-students.js --file "/root/O21 Students Data.xlsx" \
+  --apply --confirm=IMPORT-O21
+```
+
+- Dry-run is the default. Every create, update, and credential action is reported first.
+- New accounts receive the issued password `<ID>@RGUKTONG` and must change it at first login.
+- Existing passwords and first-login flags are never reset by a re-import.
+- Students in the batch but missing from the workbook are reported and left untouched.
+
+The webadmin overview shows a **Student onboarding** card with registered, pending-first-login, and missing-account counts for each batch.
+
 ## Individual student management
 
 For granular control, administrators can provision and modify individual student identities manually without using bulk spreadsheets. This is ideal for adding late admissions or correcting specific profile parameters.

@@ -6,7 +6,10 @@
 
 const SCHEMA_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-export function schemaIdent(name: string | undefined, fallback: string): string {
+export function schemaIdent(
+  name: string | undefined,
+  fallback: string,
+): string {
   const value = (name || "").trim();
   if (SCHEMA_RE.test(value)) return value;
   return fallback;
@@ -17,6 +20,7 @@ export const ACADEMICS_SCHEMA = schemaIdent(
   "uniz_academics",
 );
 export const AUTH_SCHEMA = schemaIdent(process.env.AUTH_DB_SCHEMA, "uniz_auth");
+export const USER_SCHEMA = schemaIdent(process.env.USER_DB_SCHEMA, "uniz_user");
 
 export function num(value: unknown): number {
   if (typeof value === "bigint") return Number(value);
@@ -72,13 +76,57 @@ export function authAccountsSql(schema: string): string {
     SELECT
       role,
       COUNT(*) FILTER (WHERE "isDisabled" = false)::int AS active,
-      COUNT(*) FILTER (WHERE "isDisabled" = true)::int AS disabled
+      COUNT(*) FILTER (WHERE "isDisabled" = true)::int AS disabled,
+      COUNT(*) FILTER (
+        WHERE "isDisabled" = false AND "mustChangePassword" = true
+      )::int AS pending,
+      COUNT(*) FILTER (
+        WHERE "isDisabled" = false AND "mustChangePassword" = false
+      )::int AS registered
     FROM ${schema}."AuthCredential"
     GROUP BY role
   `;
 }
 
-export function academicsOverviewSql(schema: string): { semester: string; counts: string } {
+/**
+ * First-login onboarding for every imported student batch. StudentProfile is
+ * the cohort list; AuthCredential carries the issued-password gate, so a
+ * credential with mustChangePassword = false has completed the first reset.
+ */
+export function studentOnboardingSql(
+  userSchema: string,
+  authSchema: string,
+): string {
+  return `
+    SELECT
+      sp.batch,
+      COUNT(*)::int AS total,
+      COUNT(*) FILTER (WHERE ac.username IS NULL)::int AS missing_account,
+      COUNT(*) FILTER (WHERE ac."isDisabled" = true)::int AS disabled,
+      COUNT(*) FILTER (
+        WHERE ac.username IS NOT NULL
+          AND ac."isDisabled" = false
+          AND ac."mustChangePassword" = true
+      )::int AS pending,
+      COUNT(*) FILTER (
+        WHERE ac.username IS NOT NULL
+          AND ac."isDisabled" = false
+          AND ac."mustChangePassword" = false
+      )::int AS registered
+    FROM ${userSchema}."StudentProfile" sp
+    LEFT JOIN ${authSchema}."AuthCredential" ac
+      ON lower(ac.username) = lower(sp.username)
+     AND ac.role = 'student'
+    WHERE sp.batch <> ''
+    GROUP BY sp.batch
+    ORDER BY sp.batch DESC
+  `;
+}
+
+export function academicsOverviewSql(schema: string): {
+  semester: string;
+  counts: string;
+} {
   return {
     semester: `
       SELECT id, name

@@ -11,6 +11,7 @@ const {
   authAccountsSql,
   academicsOverviewSql,
   studentAttendanceSql,
+  studentOnboardingSql,
 } = require("../dist/utils/overview-summary");
 
 test("schema names stay identifiers", () => {
@@ -68,6 +69,18 @@ test("overview SQL aggregates in the database", () => {
   assert.match(academics.counts, /AVG\("grade"\)/);
   assert.match(academics.counts, /COUNT\(DISTINCT "studentId"\)/);
   assert.match(academics.semester, /LIMIT 1/);
+
+  const onboarding = studentOnboardingSql("uniz_user", "uniz_auth");
+  assert.match(
+    onboarding,
+    /FROM uniz_user\."StudentProfile" sp/,
+  );
+  assert.match(
+    onboarding,
+    /uniz_auth\."AuthCredential" ac/,
+  );
+  assert.match(onboarding, /"mustChangePassword" = false/);
+  assert.match(onboarding, /GROUP BY sp\.batch/);
 
   const attendance = studentAttendanceSql("uniz_academics");
   assert.match(attendance, /SUM\("attendedClasses"\)/);
