@@ -33,6 +33,7 @@ import {
   resolveLoginByEmail,
 } from "../controllers/profile.controller";
 import {
+  getAdminOnboardingStudents,
   getAdminOverviewSummary,
   getStudentHomeSummary,
 } from "../controllers/overview-summary.controller";
@@ -343,6 +344,11 @@ router.put("/student/status", authMiddleware, updateStudentPresence);
 router.post("/student/status", authMiddleware, updateStudentPresence); // Support legacy POST calls from portal
 
 router.get("/admin/overview-summary", authMiddleware, getAdminOverviewSummary);
+router.get(
+  "/admin/onboarding-students",
+  authMiddleware,
+  getAdminOnboardingStudents,
+);
 router.get("/admin/me", authMiddleware, getAdminProfile);
 router.get("/admin/batches", authMiddleware, getAvailableBatches);
 

@@ -123,6 +123,48 @@ export function studentOnboardingSql(
   `;
 }
 
+/**
+ * Student-level rows for the onboarding drawer. The caller supplies batch,
+ * status, search, and pagination; batch/status are validated before they
+ * reach the query and the search term is passed as a parameter.
+ */
+export function studentOnboardingListSql(
+  userSchema: string,
+  authSchema: string,
+): string {
+  return `
+    SELECT
+      sp.username,
+      sp.name,
+      sp.branch,
+      sp.section,
+      sp.year,
+      (ac.username IS NOT NULL) AS has_account,
+      COALESCE(ac."isDisabled", false) AS is_disabled,
+      COALESCE(ac."mustChangePassword", true) AS must_change_password,
+      COUNT(*) OVER()::int AS filtered_total
+    FROM ${userSchema}."StudentProfile" sp
+    LEFT JOIN ${authSchema}."AuthCredential" ac
+      ON lower(ac.username) = lower(sp.username)
+     AND ac.role = 'student'
+    WHERE upper(sp.batch) = upper($1)
+      AND (
+        $2 = ''
+        OR sp.username ILIKE '%' || $2 || '%'
+        OR sp.name ILIKE '%' || $2 || '%'
+      )
+      AND (
+        $3 = 'all'
+        OR ($3 = 'pending' AND ac.username IS NOT NULL AND ac."isDisabled" = false AND ac."mustChangePassword" = true)
+        OR ($3 = 'registered' AND ac.username IS NOT NULL AND ac."isDisabled" = false AND ac."mustChangePassword" = false)
+        OR ($3 = 'disabled' AND ac.username IS NOT NULL AND ac."isDisabled" = true)
+        OR ($3 = 'missing' AND ac.username IS NULL)
+      )
+    ORDER BY sp.name ASC, sp.username ASC
+    LIMIT $4 OFFSET $5
+  `;
+}
+
 export function academicsOverviewSql(schema: string): {
   semester: string;
   counts: string;

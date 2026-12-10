@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import { ADMIN_OVERVIEW_SUMMARY } from "../../../api/endpoints";
+import { OnboardingDrawer } from "./OnboardingDrawer";
 import { formatDisplayText } from "@/utils/displayText";
 import { Panel } from "@/components/ui/panel";
 import {
@@ -109,6 +111,7 @@ export default function SystemUserAnalytics() {
   const institution = useRecoilValue(webadminInstitutionAnalyticsAtom);
   const [reloadKey, setReloadKey] = useState(0);
   const [retrying, setRetrying] = useState(false);
+  const [onboardingBatch, setOnboardingBatch] = useState<string | null>(null);
   const forceFresh = useRef(false);
   const seenInstitution = useRef(institution.fetched);
 
@@ -503,37 +506,50 @@ export default function SystemUserAnalytics() {
             ) : null}
             <ul className="divide-y divide-border">
               {batches.map((row) => (
-                <li key={row.batch} className="py-3 first:pt-1">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 break-words text-body font-medium text-text">
-                      {formatDisplayText(row.batch)} batch
-                    </span>
-                    <span className="shrink-0 text-small tabular-nums text-text-2">
-                      {formatCount(row.registered)} / {formatCount(row.total)}
-                    </span>
-                  </div>
-                  <div
-                    className="mt-2 h-2 overflow-hidden rounded-full bg-tint"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={row.percent}
-                    aria-label={`${row.batch} first-login completion`}
+                <li key={row.batch} className="first:pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setOnboardingBatch(row.batch)}
+                    className="group -mx-2 w-[calc(100%+1rem)] rounded-lg px-2 py-3 text-left transition-colors hover:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    aria-label={`View ${row.batch} student onboarding list`}
                   >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-1.5 break-words text-body font-medium text-text">
+                        {formatDisplayText(row.batch)} batch
+                        <ChevronRight
+                          size={16}
+                          strokeWidth={1.75}
+                          aria-hidden
+                          className="shrink-0 text-text-3 transition-transform duration-150 group-hover:translate-x-0.5"
+                        />
+                      </span>
+                      <span className="shrink-0 text-small tabular-nums text-text-2">
+                        {formatCount(row.registered)} / {formatCount(row.total)}
+                      </span>
+                    </div>
                     <div
-                      className="h-full rounded-full bg-navy-600 transition-[width]"
-                      style={{ width: `${row.percent}%` }}
-                    />
-                  </div>
-                  <p className="mt-1.5 text-small text-text-2">
-                    {formatCount(row.pending)} pending first login
-                    {row.missingAccount > 0
-                      ? ` · ${formatCount(row.missingAccount)} missing account`
-                      : ""}
-                    {row.disabled > 0
-                      ? ` · ${formatCount(row.disabled)} disabled`
-                      : ""}
-                  </p>
+                      className="mt-2 h-2 overflow-hidden rounded-full bg-tint"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={row.percent}
+                      aria-label={`${row.batch} first-login completion`}
+                    >
+                      <div
+                        className="h-full rounded-full bg-navy-600 transition-[width]"
+                        style={{ width: `${row.percent}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-small text-text-2">
+                      {formatCount(row.pending)} pending first login
+                      {row.missingAccount > 0
+                        ? ` · ${formatCount(row.missingAccount)} missing account`
+                        : ""}
+                      {row.disabled > 0
+                        ? ` · ${formatCount(row.disabled)} disabled`
+                        : ""}
+                    </p>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -585,6 +601,12 @@ export default function SystemUserAnalytics() {
           {accountCard()}
         </div>
       </div>
+      {onboardingBatch ? (
+        <OnboardingDrawer
+          batch={onboardingBatch}
+          onClose={() => setOnboardingBatch(null)}
+        />
+      ) : null}
     </div>
   );
 }

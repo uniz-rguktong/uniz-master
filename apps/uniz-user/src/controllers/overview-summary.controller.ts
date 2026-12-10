@@ -20,6 +20,7 @@ import {
   studentAttendanceSql,
   studentLatestResultsSql,
   studentLatestSgpaSql,
+  studentOnboardingListSql,
   studentOnboardingSql,
   studentRegistrationSql,
   visibleNotificationsSql,
@@ -305,6 +306,141 @@ export const getAdminOverviewSummary = async (
       success: false,
       code: ErrorCode.INTERNAL_SERVER_ERROR,
       message: "Failed to load the overview summary",
+    });
+  }
+};
+
+const ONBOARDING_STATUSES = new Set([
+  "pending",
+  "registered",
+  "disabled",
+  "missing",
+  "all",
+]);
+
+/**
+ * GET /profile/admin/onboarding-students
+ * Student-level drill-down for one imported batch. The batch card in the
+ * overview links here so admins can see exactly who has not completed the
+ * issued-password reset.
+ */
+export const getAdminOnboardingStudents = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  const role = resolveEffectiveRole({
+    role: req.user?.role,
+    username: req.user?.username,
+  });
+  if (!req.user || !OVERVIEW_ROLES.has(role)) {
+    return res.status(403).json({
+      success: false,
+      code: ErrorCode.AUTH_FORBIDDEN,
+      message: "Insufficient hierarchy for student onboarding",
+    });
+  }
+
+  const batch = String(req.query.batch || "")
+    .trim()
+    .toUpperCase();
+  if (!/^[A-Z][0-9]{2}$/.test(batch)) {
+    return res.status(400).json({
+      success: false,
+      code: ErrorCode.VALIDATION_ERROR,
+      message: "A valid batch is required",
+    });
+  }
+
+  const requestedStatus = String(req.query.status || "pending").toLowerCase();
+  const status = ONBOARDING_STATUSES.has(requestedStatus)
+    ? requestedStatus
+    : "pending";
+  const q = String(req.query.q || "")
+    .trim()
+    .slice(0, 80);
+  const page = Math.max(
+    1,
+    Number.parseInt(String(req.query.page || "1"), 10) || 1,
+  );
+  const requestedPageSize =
+    Number.parseInt(String(req.query.pageSize || "25"), 10) || 25;
+  // 2000 keeps CSV export to one request while the drawer uses 25 per page.
+  const pageSize = Math.min(2000, Math.max(1, requestedPageSize));
+  const offset = (page - 1) * pageSize;
+
+  try {
+    const [countRows, rows] = await Promise.all([
+      queryRows<{
+        batch: string;
+        total: number;
+        missing_account: number;
+        disabled: number;
+        pending: number;
+        registered: number;
+      }>(studentOnboardingSql(USER_SCHEMA, AUTH_SCHEMA)),
+      queryRows<{
+        username: string;
+        name: string | null;
+        branch: string | null;
+        section: string | null;
+        year: string | null;
+        has_account: boolean;
+        is_disabled: boolean;
+        must_change_password: boolean;
+        filtered_total: number;
+      }>(studentOnboardingListSql(USER_SCHEMA, AUTH_SCHEMA), [
+        batch,
+        q,
+        status,
+        pageSize,
+        offset,
+      ]),
+    ]);
+
+    const countRow = countRows.find(
+      (row) => String(row.batch || "").toUpperCase() === batch,
+    );
+    const counts = {
+      total: num(countRow?.total),
+      pending: num(countRow?.pending),
+      registered: num(countRow?.registered),
+      disabled: num(countRow?.disabled),
+      missingAccount: num(countRow?.missing_account),
+    };
+    const filteredTotal = rows.length ? num(rows[0].filtered_total) : 0;
+
+    return res.json({
+      success: true,
+      data: {
+        batch,
+        status,
+        q,
+        page,
+        pageSize,
+        counts,
+        filteredTotal,
+        students: rows.map((row) => ({
+          username: String(row.username || ""),
+          name: String(row.name || ""),
+          branch: String(row.branch || ""),
+          section: String(row.section || ""),
+          year: String(row.year || ""),
+          status: !row.has_account
+            ? "missing"
+            : row.is_disabled
+              ? "disabled"
+              : row.must_change_password
+                ? "pending"
+                : "registered",
+        })),
+      },
+    });
+  } catch (err) {
+    console.error("[overview-summary] onboarding students error:", err);
+    return res.status(500).json({
+      success: false,
+      code: ErrorCode.INTERNAL_SERVER_ERROR,
+      message: "Failed to load student onboarding",
     });
   }
 };

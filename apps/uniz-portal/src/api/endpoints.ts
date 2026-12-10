@@ -186,6 +186,8 @@ export const ADMIN_STUDENT_RESET_CAMPUS_PRESENCE = `${BASE_URL}/profile/admin/st
 export const ADMIN_CAMPUS_PRESENCE_STATS = `${BASE_URL}/profile/admin/analytics/campus-presence`;
 /** One SQL aggregate for the webadmin overview cards. Cached 60s on the user service. */
 export const ADMIN_OVERVIEW_SUMMARY = `${BASE_URL}/profile/admin/overview-summary`;
+/** Student-level onboarding rows for one batch. */
+export const ADMIN_ONBOARDING_STUDENTS = `${BASE_URL}/profile/admin/onboarding-students`;
 export const ADMIN_STUDENT_COHORT_ACTION = `${BASE_URL}/profile/admin/student/cohort-action`;
 
 // Student Bulk Management
