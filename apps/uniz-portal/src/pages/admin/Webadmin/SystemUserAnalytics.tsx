@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import { ADMIN_OVERVIEW_SUMMARY } from "../../../api/endpoints";
+import { OnboardingDrawer } from "./OnboardingDrawer";
 import { formatDisplayText } from "@/utils/displayText";
 import { Panel } from "@/components/ui/panel";
 import {
@@ -32,7 +34,33 @@ const STAFF_ROLES = [
   "coe",
 ];
 
-type AccountRow = { role: string; active: number; disabled: number };
+type AccountRow = {
+  role: string;
+  active: number;
+  disabled: number;
+  pending?: number;
+  registered?: number;
+};
+type OnboardingBatch = {
+  batch: string;
+  total: number;
+  registered: number;
+  pending: number;
+  missingAccount: number;
+  disabled: number;
+  percent: number;
+};
+type Onboarding = {
+  batches: OnboardingBatch[];
+  totals: {
+    total: number;
+    registered: number;
+    pending: number;
+    missingAccount: number;
+    disabled: number;
+    percent: number;
+  };
+};
 type OverviewData = {
   campus: {
     totalStudents: number;
@@ -52,7 +80,8 @@ type OverviewData = {
     currentSemester: string | null;
   } | null;
   accounts: AccountRow[] | null;
-  partial: { academics: boolean; accounts: boolean };
+  onboarding: Onboarding | null;
+  partial: { academics: boolean; accounts: boolean; onboarding?: boolean };
 };
 
 function formatCount(value: number) {
@@ -60,7 +89,8 @@ function formatCount(value: number) {
 }
 
 function formatGpa(value: number | null | undefined) {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
+  if (value === null || value === undefined || Number.isNaN(Number(value)))
+    return "—";
   return Number(value).toFixed(2);
 }
 
@@ -68,7 +98,9 @@ function MiniValue({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <p className="text-dense text-text-2">{label}</p>
-      <p className="font-sans text-[24px] font-semibold leading-8 text-head tabular-nums">{value}</p>
+      <p className="font-sans text-[24px] font-semibold leading-8 text-head tabular-nums">
+        {value}
+      </p>
     </div>
   );
 }
@@ -79,11 +111,14 @@ export default function SystemUserAnalytics() {
   const institution = useRecoilValue(webadminInstitutionAnalyticsAtom);
   const [reloadKey, setReloadKey] = useState(0);
   const [retrying, setRetrying] = useState(false);
+  const [onboardingBatch, setOnboardingBatch] = useState<string | null>(null);
   const forceFresh = useRef(false);
   const seenInstitution = useRef(institution.fetched);
 
   const showReview = useMemo(() => {
-    const role = (localStorage.getItem("role") || "").toLowerCase().replace(/"/g, "");
+    const role = (localStorage.getItem("role") || "")
+      .toLowerCase()
+      .replace(/"/g, "");
     return role === "swo" || role === "dsw";
   }, []);
 
@@ -109,7 +144,9 @@ export default function SystemUserAnalytics() {
     // The overview now uses the user-service summary (SQL aggregates, 60s Redis)
     // on every host, instead of the landing-api fan-out that this gate skipped.
     const token = (localStorage.getItem("admin_token") || "").replace(/"/g, "");
-    const url = fresh ? `${ADMIN_OVERVIEW_SUMMARY}?fresh=1` : ADMIN_OVERVIEW_SUMMARY;
+    const url = fresh
+      ? `${ADMIN_OVERVIEW_SUMMARY}?fresh=1`
+      : ADMIN_OVERVIEW_SUMMARY;
 
     fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
@@ -217,18 +254,34 @@ export default function SystemUserAnalytics() {
   const branches = [...(data.branches || [])].sort(
     (a, b) => (Number(b.count) || 0) - (Number(a.count) || 0),
   );
-  const branchMax = branches.reduce((max, row) => Math.max(max, Number(row.count) || 0), 0);
+  const branchMax = branches.reduce(
+    (max, row) => Math.max(max, Number(row.count) || 0),
+    0,
+  );
 
   const accounts = data.accounts || [];
-  const totalActive = accounts.reduce((sum, row) => sum + (Number(row.active) || 0), 0);
-  const totalDisabled = accounts.reduce((sum, row) => sum + (Number(row.disabled) || 0), 0);
+  const totalActive = accounts.reduce(
+    (sum, row) => sum + (Number(row.active) || 0),
+    0,
+  );
+  const totalDisabled = accounts.reduce(
+    (sum, row) => sum + (Number(row.disabled) || 0),
+    0,
+  );
   const totalUsers = totalActive + totalDisabled;
   const staffTotal = accounts
     .filter((row) => STAFF_ROLES.includes((row.role || "").toLowerCase()))
-    .reduce((sum, row) => sum + (Number(row.active) || 0) + (Number(row.disabled) || 0), 0);
+    .reduce(
+      (sum, row) =>
+        sum + (Number(row.active) || 0) + (Number(row.disabled) || 0),
+      0,
+    );
 
   const academicsFailed = Boolean(data.partial?.academics);
-  const accountsFailed = Boolean(data.partial?.accounts) || data.accounts == null;
+  const accountsFailed =
+    Boolean(data.partial?.accounts) || data.accounts == null;
+  const onboardingFailed =
+    Boolean(data.partial?.onboarding) || data.onboarding == null;
 
   const grievances = () => (
     <section className={overviewCardClass}>
@@ -237,7 +290,9 @@ export default function SystemUserAnalytics() {
         sub={`${formatCount(openGrievances)} open · ${formatCount(resolvedGrievances)} resolved`}
         action={
           showReview ? (
-            <OverviewTextButton onClick={() => navigate(getAdminSectionPath("grievances"))}>
+            <OverviewTextButton
+              onClick={() => navigate(getAdminSectionPath("grievances"))}
+            >
               Review
             </OverviewTextButton>
           ) : null
@@ -248,11 +303,16 @@ export default function SystemUserAnalytics() {
       ) : (
         <ul className="divide-y divide-border">
           {grievanceRows.map(([category, count]) => (
-            <li key={category} className="flex items-start justify-between gap-3 py-3 first:pt-1">
+            <li
+              key={category}
+              className="flex items-start justify-between gap-3 py-3 first:pt-1"
+            >
               <span className="min-w-0 break-words text-body text-text">
                 {formatDisplayText(category)}
               </span>
-              <span className="shrink-0 font-semibold tabular-nums text-head">{formatCount(count)}</span>
+              <span className="shrink-0 font-semibold tabular-nums text-head">
+                {formatCount(count)}
+              </span>
             </li>
           ))}
         </ul>
@@ -262,15 +322,41 @@ export default function SystemUserAnalytics() {
 
   const semester = () => (
     <Panel className="min-[640px]:p-6">
-      <SectionHead title="Current semester" sub={data.academics?.currentSemester || undefined} />
+      <SectionHead
+        title="Current semester"
+        sub={data.academics?.currentSemester || undefined}
+      />
       {academicsFailed ? (
-        <InlineRetry bare title="Semester figures didn't load" onRetry={retry} busy={retrying} />
+        <InlineRetry
+          bare
+          title="Semester figures didn't load"
+          onRetry={retry}
+          busy={retrying}
+        />
       ) : (
         <div className="grid grid-cols-2 gap-4">
-          <MiniValue label="Students" value={data.academics ? formatCount(data.academics.totalStudents) : "—"} />
-          <MiniValue label="Average GPA" value={formatGpa(data.academics?.avgGPA)} />
-          <MiniValue label="Backlogs" value={data.academics ? formatCount(data.academics.backlogCount) : "—"} />
-          <MiniValue label="Active semesters" value={data.academics ? formatCount(data.academics.activeSemesters) : "—"} />
+          <MiniValue
+            label="Students"
+            value={
+              data.academics ? formatCount(data.academics.totalStudents) : "—"
+            }
+          />
+          <MiniValue
+            label="Average GPA"
+            value={formatGpa(data.academics?.avgGPA)}
+          />
+          <MiniValue
+            label="Backlogs"
+            value={
+              data.academics ? formatCount(data.academics.backlogCount) : "—"
+            }
+          />
+          <MiniValue
+            label="Active semesters"
+            value={
+              data.academics ? formatCount(data.academics.activeSemesters) : "—"
+            }
+          />
         </div>
       )}
     </Panel>
@@ -289,11 +375,21 @@ export default function SystemUserAnalytics() {
             return (
               <li key={row.branch} className="py-3 first:pt-1">
                 <div className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 break-words text-body text-text">{row.branch}</span>
-                  <span className="shrink-0 font-semibold tabular-nums text-head">{formatCount(count)}</span>
+                  <span className="min-w-0 break-words text-body text-text">
+                    {row.branch}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-head">
+                    {formatCount(count)}
+                  </span>
                 </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-tint" aria-hidden>
-                  <div className="h-full rounded-full bg-navy-600" style={{ width: `${width}%` }} />
+                <div
+                  className="mt-2 h-2 overflow-hidden rounded-full bg-tint"
+                  aria-hidden
+                >
+                  <div
+                    className="h-full rounded-full bg-navy-600"
+                    style={{ width: `${width}%` }}
+                  />
                 </div>
               </li>
             );
@@ -307,7 +403,12 @@ export default function SystemUserAnalytics() {
     <section className={overviewCardClass}>
       <SectionHead title="Platform accounts" />
       {accountsFailed ? (
-        <InlineRetry bare title="Account figures didn't load" onRetry={retry} busy={retrying} />
+        <InlineRetry
+          bare
+          title="Account figures didn't load"
+          onRetry={retry}
+          busy={retrying}
+        />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 min-[640px]:grid-cols-4">
@@ -319,9 +420,15 @@ export default function SystemUserAnalytics() {
           <table className="mt-4 w-full table-fixed border-collapse">
             <thead>
               <tr>
-                <th className="py-2 text-left text-small font-medium text-text-2">Role</th>
-                <th className="py-2 text-right text-small font-medium text-text-2">Active</th>
-                <th className="py-2 text-right text-small font-medium text-text-2">Disabled</th>
+                <th className="py-2 text-left text-small font-medium text-text-2">
+                  Role
+                </th>
+                <th className="py-2 text-right text-small font-medium text-text-2">
+                  Active
+                </th>
+                <th className="py-2 text-right text-small font-medium text-text-2">
+                  Disabled
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -344,6 +451,113 @@ export default function SystemUserAnalytics() {
       )}
     </section>
   );
+
+  const onboardingCard = () => {
+    const onboarding = data.onboarding;
+    const batches = onboarding?.batches || [];
+    const totals = onboarding?.totals;
+    return (
+      <section className={overviewCardClass}>
+        <SectionHead
+          title="Student onboarding"
+          sub={
+            onboardingFailed
+              ? undefined
+              : totals && totals.total > 0
+                ? `${formatCount(totals.registered)} of ${formatCount(totals.total)} registered · ${formatCount(totals.pending)} pending first login`
+                : "No student batches imported yet"
+          }
+        />
+        {onboardingFailed ? (
+          <InlineRetry
+            bare
+            title="Onboarding figures didn't load"
+            onRetry={retry}
+            busy={retrying}
+          />
+        ) : batches.length === 0 ? (
+          <p className="text-body text-text-2">
+            Import a student batch to start tracking first-login progress.
+          </p>
+        ) : (
+          <>
+            {totals && totals.total > 0 ? (
+              <div className="mb-4">
+                <div className="flex items-end justify-between gap-3">
+                  <p className="text-small text-text-2">Overall</p>
+                  <p className="font-semibold tabular-nums text-head">
+                    {totals.percent}%
+                  </p>
+                </div>
+                <div
+                  className="mt-2 h-2 overflow-hidden rounded-full bg-tint"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={totals.percent}
+                  aria-label="Student first-login completion"
+                >
+                  <div
+                    className="h-full rounded-full bg-navy-600 transition-[width]"
+                    style={{ width: `${totals.percent}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
+            <ul className="divide-y divide-border">
+              {batches.map((row) => (
+                <li key={row.batch} className="first:pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setOnboardingBatch(row.batch)}
+                    className="group -mx-2 w-[calc(100%+1rem)] rounded-lg px-2 py-3 text-left transition-colors hover:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    aria-label={`View ${row.batch} student onboarding list`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-1.5 break-words text-body font-medium text-text">
+                        {formatDisplayText(row.batch)} batch
+                        <ChevronRight
+                          size={16}
+                          strokeWidth={1.75}
+                          aria-hidden
+                          className="shrink-0 text-text-3 transition-transform duration-150 group-hover:translate-x-0.5"
+                        />
+                      </span>
+                      <span className="shrink-0 text-small tabular-nums text-text-2">
+                        {formatCount(row.registered)} / {formatCount(row.total)}
+                      </span>
+                    </div>
+                    <div
+                      className="mt-2 h-2 overflow-hidden rounded-full bg-tint"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={row.percent}
+                      aria-label={`${row.batch} first-login completion`}
+                    >
+                      <div
+                        className="h-full rounded-full bg-navy-600 transition-[width]"
+                        style={{ width: `${row.percent}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-small text-text-2">
+                      {formatCount(row.pending)} pending first login
+                      {row.missingAccount > 0
+                        ? ` · ${formatCount(row.missingAccount)} missing account`
+                        : ""}
+                      {row.disabled > 0
+                        ? ` · ${formatCount(row.disabled)} disabled`
+                        : ""}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    );
+  };
 
   return (
     <div className="min-w-0 space-y-6 min-[821px]:space-y-8">
@@ -370,6 +584,7 @@ export default function SystemUserAnalytics() {
           line="Students"
         />
       </StatGrid>
+      {onboardingCard()}
       <div className="grid grid-cols-1 gap-6 min-[821px]:hidden">
         {grievances()}
         {semester()}
@@ -386,6 +601,12 @@ export default function SystemUserAnalytics() {
           {accountCard()}
         </div>
       </div>
+      {onboardingBatch ? (
+        <OnboardingDrawer
+          batch={onboardingBatch}
+          onClose={() => setOnboardingBatch(null)}
+        />
+      ) : null}
     </div>
   );
 }

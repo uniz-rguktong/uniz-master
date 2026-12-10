@@ -8,6 +8,7 @@ import { studentHomeSummaryKey } from "../utils/student-cache.util";
 import {
   ACADEMICS_SCHEMA,
   AUTH_SCHEMA,
+  USER_SCHEMA,
   academicsOverviewSql,
   authAccountsSql,
   branchDistributionSql,
@@ -19,11 +20,13 @@ import {
   studentAttendanceSql,
   studentLatestResultsSql,
   studentLatestSgpaSql,
+  studentOnboardingListSql,
+  studentOnboardingSql,
   studentRegistrationSql,
   visibleNotificationsSql,
 } from "../utils/overview-summary";
 
-const OVERVIEW_CACHE_KEY = "admin:overview-summary:v1";
+const OVERVIEW_CACHE_KEY = "admin:overview-summary:v2";
 const CACHE_TTL_SEC = 60;
 
 const OVERVIEW_ROLES = new Set([
@@ -103,34 +106,55 @@ export const getAdminOverviewSummary = async (
 
   try {
     const academicSql = academicsOverviewSql(ACADEMICS_SCHEMA);
-    const [campusRows, branchRows, grievanceRows, academicSettled, accountSettled] =
-      await Promise.all([
-        queryRows<Record<string, unknown>>(campusSnapshotSql()),
-        queryRows<{ branch: string; count: number }>(branchDistributionSql()),
-        queryRows<{ category: string; status: string; count: number }>(
-          grievanceSummarySql(),
-        ),
-        queryRows<Record<string, unknown>>(academicSql.semester)
-          .then(async (semesters) => {
-            const semester = semesters[0] || null;
-            const semesterId = semester ? String(semester.id) : null;
-            const counts = await queryRows<Record<string, unknown>>(
-              academicSql.counts,
-              [semesterId],
-            );
-            return { semester, counts: counts[0] || {} };
-          })
-          .then(
-            (value) => ({ ok: true as const, value }),
-            (error: unknown) => ({ ok: false as const, error }),
-          ),
-        queryRows<{ role: string; active: number; disabled: number }>(
-          authAccountsSql(AUTH_SCHEMA),
-        ).then(
+    const [
+      campusRows,
+      branchRows,
+      grievanceRows,
+      academicSettled,
+      accountSettled,
+      onboardingSettled,
+    ] = await Promise.all([
+      queryRows<Record<string, unknown>>(campusSnapshotSql()),
+      queryRows<{ branch: string; count: number }>(branchDistributionSql()),
+      queryRows<{ category: string; status: string; count: number }>(
+        grievanceSummarySql(),
+      ),
+      queryRows<Record<string, unknown>>(academicSql.semester)
+        .then(async (semesters) => {
+          const semester = semesters[0] || null;
+          const semesterId = semester ? String(semester.id) : null;
+          const counts = await queryRows<Record<string, unknown>>(
+            academicSql.counts,
+            [semesterId],
+          );
+          return { semester, counts: counts[0] || {} };
+        })
+        .then(
           (value) => ({ ok: true as const, value }),
           (error: unknown) => ({ ok: false as const, error }),
         ),
-      ]);
+      queryRows<{
+        role: string;
+        active: number;
+        disabled: number;
+        pending: number;
+        registered: number;
+      }>(authAccountsSql(AUTH_SCHEMA)).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      queryRows<{
+        batch: string;
+        total: number;
+        missing_account: number;
+        disabled: number;
+        pending: number;
+        registered: number;
+      }>(studentOnboardingSql(USER_SCHEMA, AUTH_SCHEMA)).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+    ]);
 
     const campus = campusRows[0] || {};
     const activeStudents = num(campus.active);
@@ -148,19 +172,94 @@ export const getAdminOverviewSummary = async (
           : null,
       };
     } else {
-      console.warn("[overview-summary] academic aggregates skipped:", academicSettled.error);
+      console.warn(
+        "[overview-summary] academic aggregates skipped:",
+        academicSettled.error,
+      );
     }
 
-    let accounts: { role: string; active: number; disabled: number }[] | null =
-      null;
+    let accounts:
+      | {
+          role: string;
+          active: number;
+          disabled: number;
+          pending: number;
+          registered: number;
+        }[]
+      | null = null;
     if (accountSettled.ok) {
       accounts = accountSettled.value.map((row) => ({
         role: String(row.role || "unknown"),
         active: num(row.active),
         disabled: num(row.disabled),
+        pending: num(row.pending),
+        registered: num(row.registered),
       }));
     } else {
-      console.warn("[overview-summary] account aggregates skipped:", accountSettled.error);
+      console.warn(
+        "[overview-summary] account aggregates skipped:",
+        accountSettled.error,
+      );
+    }
+
+    let onboarding: {
+      batches: {
+        batch: string;
+        total: number;
+        registered: number;
+        pending: number;
+        missingAccount: number;
+        disabled: number;
+        percent: number;
+      }[];
+      totals: {
+        total: number;
+        registered: number;
+        pending: number;
+        missingAccount: number;
+        disabled: number;
+        percent: number;
+      };
+    } | null = null;
+    if (onboardingSettled.ok) {
+      const batches = onboardingSettled.value.map((row) => {
+        const total = num(row.total);
+        const registered = num(row.registered);
+        return {
+          batch: String(row.batch || "unknown"),
+          total,
+          registered,
+          pending: num(row.pending),
+          missingAccount: num(row.missing_account),
+          disabled: num(row.disabled),
+          percent: total > 0 ? Math.round((registered / total) * 100) : 0,
+        };
+      });
+      const totals = batches.reduce(
+        (acc, row) => ({
+          total: acc.total + row.total,
+          registered: acc.registered + row.registered,
+          pending: acc.pending + row.pending,
+          missingAccount: acc.missingAccount + row.missingAccount,
+          disabled: acc.disabled + row.disabled,
+        }),
+        { total: 0, registered: 0, pending: 0, missingAccount: 0, disabled: 0 },
+      );
+      onboarding = {
+        batches,
+        totals: {
+          ...totals,
+          percent:
+            totals.total > 0
+              ? Math.round((totals.registered / totals.total) * 100)
+              : 0,
+        },
+      };
+    } else {
+      console.warn(
+        "[overview-summary] onboarding aggregates skipped:",
+        onboardingSettled.error,
+      );
     }
 
     const payload = {
@@ -188,14 +287,16 @@ export const getAdminOverviewSummary = async (
         })),
         academics,
         accounts,
+        onboarding,
         partial: {
           academics: !academicSettled.ok,
           accounts: !accountSettled.ok,
+          onboarding: !onboardingSettled.ok,
         },
       },
     };
 
-    if (academicSettled.ok && accountSettled.ok) {
+    if (academicSettled.ok && accountSettled.ok && onboardingSettled.ok) {
       await writeCache(OVERVIEW_CACHE_KEY, JSON.stringify(payload));
     }
     return res.json(payload);
@@ -205,6 +306,141 @@ export const getAdminOverviewSummary = async (
       success: false,
       code: ErrorCode.INTERNAL_SERVER_ERROR,
       message: "Failed to load the overview summary",
+    });
+  }
+};
+
+const ONBOARDING_STATUSES = new Set([
+  "pending",
+  "registered",
+  "disabled",
+  "missing",
+  "all",
+]);
+
+/**
+ * GET /profile/admin/onboarding-students
+ * Student-level drill-down for one imported batch. The batch card in the
+ * overview links here so admins can see exactly who has not completed the
+ * issued-password reset.
+ */
+export const getAdminOnboardingStudents = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  const role = resolveEffectiveRole({
+    role: req.user?.role,
+    username: req.user?.username,
+  });
+  if (!req.user || !OVERVIEW_ROLES.has(role)) {
+    return res.status(403).json({
+      success: false,
+      code: ErrorCode.AUTH_FORBIDDEN,
+      message: "Insufficient hierarchy for student onboarding",
+    });
+  }
+
+  const batch = String(req.query.batch || "")
+    .trim()
+    .toUpperCase();
+  if (!/^[A-Z][0-9]{2}$/.test(batch)) {
+    return res.status(400).json({
+      success: false,
+      code: ErrorCode.VALIDATION_ERROR,
+      message: "A valid batch is required",
+    });
+  }
+
+  const requestedStatus = String(req.query.status || "pending").toLowerCase();
+  const status = ONBOARDING_STATUSES.has(requestedStatus)
+    ? requestedStatus
+    : "pending";
+  const q = String(req.query.q || "")
+    .trim()
+    .slice(0, 80);
+  const page = Math.max(
+    1,
+    Number.parseInt(String(req.query.page || "1"), 10) || 1,
+  );
+  const requestedPageSize =
+    Number.parseInt(String(req.query.pageSize || "25"), 10) || 25;
+  // 2000 keeps CSV export to one request while the drawer uses 25 per page.
+  const pageSize = Math.min(2000, Math.max(1, requestedPageSize));
+  const offset = (page - 1) * pageSize;
+
+  try {
+    const [countRows, rows] = await Promise.all([
+      queryRows<{
+        batch: string;
+        total: number;
+        missing_account: number;
+        disabled: number;
+        pending: number;
+        registered: number;
+      }>(studentOnboardingSql(USER_SCHEMA, AUTH_SCHEMA)),
+      queryRows<{
+        username: string;
+        name: string | null;
+        branch: string | null;
+        section: string | null;
+        year: string | null;
+        has_account: boolean;
+        is_disabled: boolean;
+        must_change_password: boolean;
+        filtered_total: number;
+      }>(studentOnboardingListSql(USER_SCHEMA, AUTH_SCHEMA), [
+        batch,
+        q,
+        status,
+        pageSize,
+        offset,
+      ]),
+    ]);
+
+    const countRow = countRows.find(
+      (row) => String(row.batch || "").toUpperCase() === batch,
+    );
+    const counts = {
+      total: num(countRow?.total),
+      pending: num(countRow?.pending),
+      registered: num(countRow?.registered),
+      disabled: num(countRow?.disabled),
+      missingAccount: num(countRow?.missing_account),
+    };
+    const filteredTotal = rows.length ? num(rows[0].filtered_total) : 0;
+
+    return res.json({
+      success: true,
+      data: {
+        batch,
+        status,
+        q,
+        page,
+        pageSize,
+        counts,
+        filteredTotal,
+        students: rows.map((row) => ({
+          username: String(row.username || ""),
+          name: String(row.name || ""),
+          branch: String(row.branch || ""),
+          section: String(row.section || ""),
+          year: String(row.year || ""),
+          status: !row.has_account
+            ? "missing"
+            : row.is_disabled
+              ? "disabled"
+              : row.must_change_password
+                ? "pending"
+                : "registered",
+        })),
+      },
+    });
+  } catch (err) {
+    console.error("[overview-summary] onboarding students error:", err);
+    return res.status(500).json({
+      success: false,
+      code: ErrorCode.INTERNAL_SERVER_ERROR,
+      message: "Failed to load student onboarding",
     });
   }
 };
@@ -263,56 +499,74 @@ export const getStudentHomeSummary = async (
       });
     }
 
-    const [attendanceSettled, sgpaSettled, resultsSettled, registrationSettled, notices] =
-      await Promise.all([
-        queryRows<{ pct: number | null }>(studentAttendanceSql(ACADEMICS_SCHEMA), [
-          username,
-        ]).then(
-          (rows) => ({ ok: true as const, pct: numOrNull(rows[0]?.pct) }),
-          (error: unknown) => ({ ok: false as const, error }),
-        ),
-        queryRows<{ semester: string; sgpa: number }>(
-          studentLatestSgpaSql(ACADEMICS_SCHEMA),
-          [username],
-        ).then(
-          (rows) => ({ ok: true as const, row: rows[0] || null }),
-          (error: unknown) => ({ ok: false as const, error }),
-        ),
-        queryRows<{ subject: string; grade: number }>(
-          studentLatestResultsSql(ACADEMICS_SCHEMA),
-          [username],
-        ).then(
-          (rows) => ({ ok: true as const, rows }),
-          (error: unknown) => ({ ok: false as const, error }),
-        ),
-        queryRows<{
-          semester_name: string;
-          semester_status: string;
-          subject_count: number;
-        }>(studentRegistrationSql(ACADEMICS_SCHEMA), [username]).then(
-          (rows) => ({ ok: true as const, row: rows[0] || null }),
-          (error: unknown) => ({ ok: false as const, error }),
-        ),
-        queryRows<{
-          id: string;
-          title: string;
-          content: string;
-          link: string | null;
-          createdAt: Date | string;
-        }>(visibleNotificationsSql()).catch(() => []),
-      ]);
+    const [
+      attendanceSettled,
+      sgpaSettled,
+      resultsSettled,
+      registrationSettled,
+      notices,
+    ] = await Promise.all([
+      queryRows<{ pct: number | null }>(
+        studentAttendanceSql(ACADEMICS_SCHEMA),
+        [username],
+      ).then(
+        (rows) => ({ ok: true as const, pct: numOrNull(rows[0]?.pct) }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      queryRows<{ semester: string; sgpa: number }>(
+        studentLatestSgpaSql(ACADEMICS_SCHEMA),
+        [username],
+      ).then(
+        (rows) => ({ ok: true as const, row: rows[0] || null }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      queryRows<{ subject: string; grade: number }>(
+        studentLatestResultsSql(ACADEMICS_SCHEMA),
+        [username],
+      ).then(
+        (rows) => ({ ok: true as const, rows }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      queryRows<{
+        semester_name: string;
+        semester_status: string;
+        subject_count: number;
+      }>(studentRegistrationSql(ACADEMICS_SCHEMA), [username]).then(
+        (rows) => ({ ok: true as const, row: rows[0] || null }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      queryRows<{
+        id: string;
+        title: string;
+        content: string;
+        link: string | null;
+        createdAt: Date | string;
+      }>(visibleNotificationsSql()).catch(() => []),
+    ]);
 
     if (!attendanceSettled.ok) {
-      console.warn("[overview-summary] student attendance skipped:", attendanceSettled.error);
+      console.warn(
+        "[overview-summary] student attendance skipped:",
+        attendanceSettled.error,
+      );
     }
     if (!sgpaSettled.ok) {
-      console.warn("[overview-summary] student sgpa skipped:", sgpaSettled.error);
+      console.warn(
+        "[overview-summary] student sgpa skipped:",
+        sgpaSettled.error,
+      );
     }
     if (!resultsSettled.ok) {
-      console.warn("[overview-summary] student results skipped:", resultsSettled.error);
+      console.warn(
+        "[overview-summary] student results skipped:",
+        resultsSettled.error,
+      );
     }
     if (!registrationSettled.ok) {
-      console.warn("[overview-summary] student registration skipped:", registrationSettled.error);
+      console.warn(
+        "[overview-summary] student registration skipped:",
+        registrationSettled.error,
+      );
     }
 
     const registration = registrationStatus({
@@ -337,9 +591,13 @@ export const getStudentHomeSummary = async (
         backlogs: profile.totalBacklogs || 0,
         attendancePct: attendanceSettled.ok ? attendanceSettled.pct : null,
         latestSemester:
-          sgpaSettled.ok && sgpaSettled.row ? String(sgpaSettled.row.semester) : null,
+          sgpaSettled.ok && sgpaSettled.row
+            ? String(sgpaSettled.row.semester)
+            : null,
         latestSgpa:
-          sgpaSettled.ok && sgpaSettled.row ? numOrNull(sgpaSettled.row.sgpa) : null,
+          sgpaSettled.ok && sgpaSettled.row
+            ? numOrNull(sgpaSettled.row.sgpa)
+            : null,
         latestResults: resultsSettled.ok
           ? resultsSettled.rows.map((row) => ({
               subject: String(row.subject || "Subject"),
