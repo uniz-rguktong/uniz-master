@@ -98,7 +98,7 @@ test("overview SQL aggregates in the database", () => {
   assert.match(attendance, /WHERE "studentId" = \$1/);
 
   const latestSgpa = studentLatestSgpaSql("uniz_academics");
-  assert.match(latestSgpa, /SUM\(grade \* credits\)/);
+  assert.match(latestSgpa, /SUM\(grade::numeric \* credits::numeric\)/);
   assert.match(latestSgpa, /PARTITION BY g\."subjectId", g\."semesterId"/);
   assert.match(latestSgpa, /attemptNumber/);
   assert.match(latestSgpa, /substring\("semesterId" FROM 'E\(\[0-9\]\+\)-SEM'\)/);
