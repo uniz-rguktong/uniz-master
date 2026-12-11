@@ -248,7 +248,7 @@ export const getBatchGrades = async (
         const yearStr = String(y).toUpperCase();
         semesterIdFilter = semStr.includes(yearStr)
           ? semStr
-          : { in: [semStr, `${yearStr}-${semStr}`] };
+          : { endsWith: `${yearStr}-${semStr}` };
       }
     } else if (sem) {
       semesterIdFilter = { endsWith: `-${sem.toUpperCase()}` };
@@ -430,7 +430,7 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
       const yearStr = String(y).toUpperCase();
       semesterIdFilter = semStr.includes(yearStr)
         ? semStr
-        : { in: [semStr, `${yearStr}-${semStr}`] };
+        : { endsWith: `${yearStr}-${semStr}` };
     } else if (sem) {
       semesterIdFilter = { endsWith: `-${sem.toUpperCase()}` };
     } else if (y) {
@@ -908,7 +908,7 @@ export const getAttendance = async (
       const yearStr = String(y).toUpperCase();
       semesterIdFilter = semStr.includes(yearStr)
         ? semStr
-        : { in: [semStr, `${yearStr}-${semStr}`] };
+        : { endsWith: `${yearStr}-${semStr}` };
     } else if (sem) {
       semesterIdFilter = { endsWith: `-${sem.toUpperCase()}` };
     } else if (y) {
