@@ -8,7 +8,9 @@ SET "attendedClasses" = CASE
     GREATEST(
       0,
       ROUND(
-        "totalClasses"::numeric * (0.85 + random() * 0.10),
+        "totalClasses"::numeric * (
+          0.85::numeric + random()::numeric * 0.10::numeric
+        ),
         0
       )::int
     )
