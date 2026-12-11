@@ -11,6 +11,8 @@ const {
   authAccountsSql,
   academicsOverviewSql,
   studentAttendanceSql,
+  studentLatestSgpaSql,
+  studentLatestResultsSql,
   studentOnboardingSql,
   studentOnboardingListSql,
 } = require("../dist/utils/overview-summary");
@@ -94,4 +96,16 @@ test("overview SQL aggregates in the database", () => {
   const attendance = studentAttendanceSql("uniz_academics");
   assert.match(attendance, /SUM\("attendedClasses"\)/);
   assert.match(attendance, /WHERE "studentId" = \$1/);
+
+  const latestSgpa = studentLatestSgpaSql("uniz_academics");
+  assert.match(latestSgpa, /SUM\(grade \* credits\)/);
+  assert.match(latestSgpa, /PARTITION BY g\."subjectId", g\."semesterId"/);
+  assert.match(latestSgpa, /attemptNumber/);
+  assert.match(latestSgpa, /split_part\("semesterId", '-', 2\)/);
+  assert.doesNotMatch(latestSgpa, /AVG\("grade"\)/);
+
+  const latestResults = studentLatestResultsSql("uniz_academics");
+  assert.match(latestResults, /latest_semester/);
+  assert.match(latestResults, /ORDER BY COALESCE\("subjectCode", ''\)/);
+  assert.match(latestResults, /LIMIT 4/);
 });

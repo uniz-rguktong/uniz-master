@@ -38,6 +38,7 @@ import {
 import { validateRegistrationSubjectIds } from "../services/registration-validation.service";
 import { uploadRejected } from "../utils/excel-strict-validation.util";
 import { canListRegistrations } from "../utils/registration-list-access";
+import { academicSemesterSortKey } from "../utils/semester-subject.util";
 
 /**
  * @desc Initialize a new semester with branch allocations
@@ -2133,7 +2134,7 @@ export const getCurrentSubjects = async (
 
   try {
     // 1. Get the latest active/open semester
-    const activeSem = await prisma.academicSemester.findFirst({
+    const activeSemesters = await prisma.academicSemester.findMany({
       where: {
         status: {
           in: [
@@ -2144,8 +2145,9 @@ export const getCurrentSubjects = async (
           ],
         },
       },
-      orderBy: { createdAt: "desc" },
     });
+    const activeSem = activeSemesters
+      .sort((a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a))[0];
 
     if (!activeSem) {
       return res.json({ semester: null, subjects: [] });
@@ -2606,7 +2608,7 @@ export const getSemesterOverview = async (
 
   try {
     // 1. Get the latest active semester
-    const activeSem = await prisma.academicSemester.findFirst({
+    const activeSemesters = await prisma.academicSemester.findMany({
       where: {
         status: {
           in: [
@@ -2617,8 +2619,9 @@ export const getSemesterOverview = async (
           ],
         },
       },
-      orderBy: { createdAt: "desc" },
     });
+    const activeSem = activeSemesters
+      .sort((a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a))[0];
 
     if (!activeSem) {
       setNoStore(res);

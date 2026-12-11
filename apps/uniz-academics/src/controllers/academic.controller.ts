@@ -25,6 +25,12 @@ const getInternalHeaders = () => ({
 });
 
 import { mapGradeToPoint, getGpaDialogue } from "../utils/helpers.util";
+import {
+  matchesSemesterSelection,
+  semesterRank,
+  semesterRankFromSelection,
+  summarizeGrades,
+} from "../utils/grades.util";
 import { setNoStore } from "../utils/http.util";
 import {
   buildSubjectSnapshot,
@@ -437,20 +443,19 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
       semesterIdFilter = { startsWith: `${y.toUpperCase()}-` };
     }
 
-    if (semesterIdFilter) {
-      where.semesterId = semesterIdFilter;
-    }
-
-    // Parallel DB Queries with Field selection
-    const [grades, attendance] = await Promise.all([
+    // Read the whole transcript once: CGPA is cumulative, so filtering the DB
+    // query down to the visible semester would turn CGPA into SGPA.
+    const [allGrades, attendance] = await Promise.all([
       prisma.grade.findMany({
         where,
         select: {
           id: true,
+          subjectId: true,
           semesterId: true,
           grade: true,
           isRemedial: true,
           attemptNumber: true,
+          passDate: true,
           updatedAt: true,
           subject: {
             select: {
@@ -478,63 +483,44 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
       }),
     ]);
 
-    // Calculate GPA per Semester using Real-time DB Credits
-    const gpaResults: Record<string, any> = {};
-    const semPoints: Record<string, number> = {};
-    const semCredits: Record<string, number> = {};
-    const semFails: Record<string, boolean> = {};
+    const grades = isFiltered
+      ? allGrades.filter((grade) =>
+          matchesSemesterSelection(grade.semesterId, y, sem),
+        )
+      : allGrades;
 
-    grades.forEach((g: any) => {
-      const semId = g.semesterId;
-      const points = g.grade;
-      // Handle optional subject relation if data integrity is poor, though include ensures it.
-      const credits = g.subject?.credits || 0;
+    const cutoffRank = isFiltered
+      ? semesterRankFromSelection(y, sem)
+      : null;
+    const summary = summarizeGrades(allGrades, cutoffRank);
 
-      if (!semPoints[semId]) semPoints[semId] = 0;
-      if (!semCredits[semId]) semCredits[semId] = 0;
+    // Only return GPA keys for the semester(s) on screen. The frontend uses
+    // the first key as SGPA, and CGPA is supplied separately.
+    const visibleSemesterIds = new Set(grades.map((grade) => grade.semesterId));
+    const gpaResults = isFiltered
+      ? Object.fromEntries(
+          Object.entries(summary.gpaBySemester).filter(([semesterId]) =>
+            visibleSemesterIds.has(semesterId),
+          ),
+        )
+      : summary.gpaBySemester;
 
-      if (points === 0) semFails[semId] = true;
-
-      semPoints[semId] += points * credits;
-      semCredits[semId] += credits;
-    });
-
-    for (const semId in semCredits) {
-      if (semCredits[semId] > 0) {
-        const gpa = parseFloat(
-          (semPoints[semId] / semCredits[semId]).toFixed(2),
-        );
-        gpaResults[semId] = {
-          gpa,
-          status: semFails[semId] ? "FAILED (R)" : "PASSED",
-        };
-      }
-    }
-
-    // Calculate Overall CGPA and Backlogs
-    let totalEarnedPoints = 0;
-    let totalWeightedCredits = 0;
-    let backlogCount = 0;
-
-    grades.forEach((g: any) => {
-      const points = g.grade;
-      const credits = g.subject?.credits || 0;
-
-      if (points === 0) backlogCount++;
-
-      totalEarnedPoints += points * credits;
-      totalWeightedCredits += credits;
-    });
-
-    const cgpa =
-      totalWeightedCredits > 0
-        ? parseFloat((totalEarnedPoints / totalWeightedCredits).toFixed(2))
-        : 0;
+    const selectedSemesterId =
+      grades[0]?.semesterId ||
+      (sem && y
+        ? Object.keys(summary.gpaBySemester).find(
+            (semesterId) =>
+              semesterRank(semesterId) ===
+              semesterRankFromSelection(y, sem),
+          )
+        : undefined) ||
+      (sem ? sem.toUpperCase() : undefined);
 
     // 2. Generate GPA-based Motivational Message
-    // Find the latest semester GPA to provide a relevant dialogue
     const latestSemId = Object.keys(gpaResults).sort().pop();
-    const gpaForDialogue = latestSemId ? gpaResults[latestSemId].gpa : cgpa;
+    const gpaForDialogue = latestSemId
+      ? gpaResults[latestSemId].gpa
+      : summary.cgpa;
     const motivation = getGpaDialogue(gpaForDialogue);
 
     // 3. Group by Attempt for UI Display
@@ -557,10 +543,12 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
     const responsePayload = {
       success: true,
       grades,
+      semesterId: selectedSemesterId,
       attempts, // New grouped structure
       gpa: gpaResults,
-      cgpa,
-      totalBacklogs: backlogCount,
+      cgpa: summary.cgpa,
+      totalCredits: summary.totalCredits,
+      totalBacklogs: summary.totalBacklogs,
       motivation,
     };
 
@@ -2652,7 +2640,9 @@ export const downloadGrades = async (
     (req.query.studentId as string) || user.username
   ).toUpperCase();
 
-  const semesterId = req.params.semesterId;
+  const semesterId = decodeURIComponent(
+    String(req.params.semesterId || ""),
+  ).toUpperCase();
   const reportType = (
     (req.query.reportType as string) || "REGULAR"
   ).toUpperCase();
@@ -2663,19 +2653,38 @@ export const downloadGrades = async (
   }
 
   try {
-    const allGrades = await prisma.grade.findMany({
-      where: {
-        // studentId & semesterId are canonically uppercase — exact match hits
-        // the composite index instead of scanning.
-        studentId: targetStudentId,
-        semesterId: (semesterId as string)?.toUpperCase(),
-      },
+    // Read the whole transcript so the PDF can show a cumulative CGPA. The
+    // requested semester may arrive as `E4-SEM-1` while rows are stored as
+    // `O21-E4-SEM-1`; accept either form.
+    const transcript = await prisma.grade.findMany({
+      where: { studentId: targetStudentId },
       include: { subject: true },
-      orderBy: { subject: { code: "asc" } },
+      orderBy: [{ semesterId: "desc" }, { attemptNumber: "asc" }],
     });
 
+    const allGrades = transcript.filter(
+      (grade) =>
+        grade.semesterId === semesterId ||
+        grade.semesterId.endsWith(`-${semesterId}`),
+    );
+
+    if (allGrades.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No results found for this semester.",
+      });
+    }
+
+    const actualSemesterId = allGrades[0].semesterId;
+    const cumulative = summarizeGrades(
+      transcript,
+      semesterRank(actualSemesterId),
+    );
+    const semesterSummary = summarizeGrades(allGrades);
+    const semesterGpa = semesterSummary.gpaBySemester[actualSemesterId];
+
     // Grouping logic for the PDF
-    let filteredGrades = [];
+    let filteredGrades: typeof allGrades = [];
     if (reportType === "REGULAR") {
       filteredGrades = allGrades.filter((g) => g.attemptNumber === 1);
     } else {
@@ -2750,6 +2759,9 @@ export const downloadGrades = async (
       semesterId,
       resultType: reportType as "REGULAR" | "REMEDIAL",
       attempts,
+      sgpa: semesterGpa?.gpa ?? 0,
+      cgpa: cumulative.cgpa,
+      totalCredits: semesterGpa?.credits ?? 0,
     });
 
     res.setHeader(
