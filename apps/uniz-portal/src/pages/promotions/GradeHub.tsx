@@ -9,7 +9,7 @@ import {
   isCacheStale,
 } from "../../utils/academicCache";
 
-import { AlertCircle, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { GET_GRADES, DOWNLOAD_GRADES } from "../../api/endpoints";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/Button";
@@ -18,7 +18,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { portalLabelClass, portalSelectClass } from "@/lib/portal-ui";
-import { cn } from "@/lib/utils";
 
 // Helper function to truncate long text
 
@@ -178,8 +177,7 @@ export default function GradeHub() {
           success: true,
           year: selectedYear,
           semester: selectedSemester,
-          semesterId:
-            data.semesterId || `${selectedYear}-${mappedSemester}`,
+          semesterId: data.semesterId || `${selectedYear}-${mappedSemester}`,
           gpa: extractedGPA,
           cgpa: data.cgpa,
           totalBacklogs: data.totalBacklogs || 0,
@@ -209,7 +207,6 @@ export default function GradeHub() {
             });
           }, 100);
         }
-
       } else {
         setError(data.msg || "No results found for this selection.");
         setGrades(null);
@@ -277,12 +274,11 @@ export default function GradeHub() {
       meta: true,
       cell: (row) => (
         <span
-          className={cn(
-            "inline-flex h-7 min-w-8 items-center justify-center rounded-md px-2 text-small font-semibold tabular-nums",
+          className={
             row.grade === "R"
-              ? "bg-tint text-error"
-              : "bg-navy-100 text-navy-900",
-          )}
+              ? "font-semibold text-error"
+              : "font-semibold text-navy-900"
+          }
         >
           {row.grade}
         </span>
@@ -329,20 +325,16 @@ export default function GradeHub() {
   };
 
   const subjectCount = grades?.calculation_details
-    ? new Set(
-        grades.calculation_details.map((grade: any) => grade.subject),
-      ).size
+    ? new Set(grades.calculation_details.map((grade: any) => grade.subject))
+        .size
     : 0;
   const activeBacklogs = Number(grades?.totalBacklogs || 0);
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Results"
-        meta="Semester grades, SGPA, and CGPA."
-      />
+      <PageHeader title="Results" meta="Semester grades, SGPA, and CGPA." />
 
-      <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
+      <section className="border-y border-border py-5">
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <div>
             <label className={portalLabelClass} htmlFor="results-year">
@@ -423,86 +415,56 @@ export default function GradeHub() {
           body="Records for this semester are not finalized yet. Check back later or contact your department."
         />
       ) : (
-        <div ref={resultsRef} className="space-y-6">
-          <section className="overflow-hidden rounded-xl border border-navy-800 bg-navy-900 text-white">
-            <div className="px-5 py-6 sm:px-8 sm:py-8">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-small font-medium uppercase tracking-[0.14em] text-navy-300">
-                    Semester result
-                  </p>
-                  <h2 className="mt-2 font-serif text-[30px] font-normal leading-9 tracking-[-0.01em] text-white">
-                    {grades.year} / {grades.semester}
-                  </h2>
-                  <p className="mt-1 text-dense text-navy-300">
-                    {subjectCount} {subjectCount === 1 ? "subject" : "subjects"}
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="compact"
-                  className="border-white/25 bg-white/10 text-white hover:bg-white/15 hover:text-white"
-                  onClick={() => downloadReport("REGULAR")}
-                >
-                  <Download size={16} aria-hidden />
-                  Download PDF
-                </Button>
-              </div>
-
-              <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3">
-                <div className="border-t border-white/15 pt-4">
-                  <p className="text-dense text-navy-300">SGPA</p>
-                  <p className="mt-2 text-[40px] font-semibold leading-none tracking-[-0.02em] text-white tabular-nums">
-                    {formatGpa(grades.gpa)}
-                  </p>
-                  <p className="mt-2 text-small text-navy-300">
-                    This semester
-                  </p>
-                </div>
-                <div className="border-t border-white/15 pt-4">
-                  <p className="text-dense text-navy-300">CGPA</p>
-                  <p className="mt-2 text-[40px] font-semibold leading-none tracking-[-0.02em] text-white tabular-nums">
-                    {formatGpa(grades.cgpa)}
-                  </p>
-                  <p className="mt-2 text-small text-navy-300">
-                    Cumulative through {grades.year} / {grades.semester}
-                  </p>
-                </div>
-                <div className="col-span-2 border-t border-white/15 pt-4 sm:col-span-1">
-                  <p className="text-dense text-navy-300">Active backlogs</p>
-                  <p className="mt-2 flex items-center gap-2 text-[40px] font-semibold leading-none tracking-[-0.02em] text-white tabular-nums">
-                    {activeBacklogs}
-                    {activeBacklogs > 0 ? (
-                      <AlertCircle
-                        size={22}
-                        strokeWidth={1.75}
-                        className="text-navy-300"
-                        aria-hidden
-                      />
-                    ) : null}
-                  </p>
-                  <p className="mt-2 text-small text-navy-300">
-                    {activeBacklogs > 0 ? "Not passed yet" : "None active"}
-                  </p>
-                </div>
-              </div>
+        <div ref={resultsRef} className="space-y-8">
+          <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+            <div>
+              <h2 className="font-serif text-[28px] font-normal leading-9 text-head">
+                {grades.year} / {grades.semester}
+              </h2>
+              <p className="mt-1 text-dense text-text-2">
+                {subjectCount} {subjectCount === 1 ? "subject" : "subjects"}
+              </p>
             </div>
-          </section>
+            <Button
+              variant="outline"
+              size="compact"
+              onClick={() => downloadReport("REGULAR")}
+            >
+              <Download size={16} aria-hidden />
+              Download PDF
+            </Button>
+          </header>
+
+          <div className="grid border-y border-navy-800 bg-navy-900 text-white sm:grid-cols-3 sm:divide-x sm:divide-white/15">
+            <div className="flex items-baseline justify-between gap-4 px-5 py-4">
+              <span className="text-dense text-navy-300">SGPA</span>
+              <span className="text-[26px] font-semibold leading-8 tabular-nums">
+                {formatGpa(grades.gpa)}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 border-t border-white/15 px-5 py-4 sm:border-t-0">
+              <span className="text-dense text-navy-300">CGPA</span>
+              <span className="text-[26px] font-semibold leading-8 tabular-nums">
+                {formatGpa(grades.cgpa)}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 border-t border-white/15 px-5 py-4 sm:border-t-0">
+              <span className="text-dense text-navy-300">Backlogs</span>
+              <span className="text-[26px] font-semibold leading-8 tabular-nums">
+                {activeBacklogs}
+              </span>
+            </div>
+          </div>
 
           {grades.regular?.length > 0 ? (
-            <section className="overflow-hidden rounded-xl border border-navy-100 bg-surface">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-navy-100 bg-navy-50 px-5 py-4 sm:px-6">
+            <section className="overflow-hidden border border-navy-100 bg-surface">
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-navy-100 px-4 py-4 sm:px-5">
                 <div>
-                  <h2 className="font-serif text-[22px] font-normal leading-7 text-navy-900">
+                  <h2 className="font-serif text-[22px] font-normal leading-7 text-head">
                     Regular results
                   </h2>
-                  <p className="mt-1 text-dense text-navy-700">
-                    First attempt
-                  </p>
+                  <p className="mt-1 text-dense text-text-2">First attempt</p>
                 </div>
-                <span className="inline-flex h-6 items-center rounded-full bg-white px-2.5 text-small font-medium text-navy-700 ring-1 ring-inset ring-navy-100">
-                  Attempt 1
-                </span>
               </div>
               <Table
                 tone="navy"
@@ -514,13 +476,13 @@ export default function GradeHub() {
           ) : null}
 
           {grades.remedial?.length > 0 ? (
-            <section className="overflow-hidden rounded-xl border border-navy-100 bg-surface">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-navy-100 bg-navy-50 px-5 py-4 sm:px-6">
+            <section className="overflow-hidden border border-navy-100 bg-surface">
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-navy-100 px-4 py-4 sm:px-5">
                 <div>
-                  <h2 className="font-serif text-[22px] font-normal leading-7 text-navy-900">
+                  <h2 className="font-serif text-[22px] font-normal leading-7 text-head">
                     Remedial results
                   </h2>
-                  <p className="mt-1 text-dense text-navy-700">
+                  <p className="mt-1 text-dense text-text-2">
                     Latest attempt for each subject
                   </p>
                 </div>
