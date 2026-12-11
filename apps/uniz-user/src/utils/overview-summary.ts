@@ -231,12 +231,11 @@ export function studentLatestSgpaSql(schema: string): string {
     WHERE attempt_rank = 1
     GROUP BY "semesterId"
     ORDER BY
-      CASE
-        WHEN split_part("semesterId", '-', 2) ~ '^E[0-9]+$'
-         AND split_part("semesterId", '-', 4) ~ '^SEM-[12]$'
-        THEN
-          ((substring(split_part("semesterId", '-', 2) FROM 2)::int - 1) * 2)
-          + (substring(split_part("semesterId", '-', 4) FROM 5)::int - 1)
+         CASE
+           WHEN upper("semesterId") ~ '(^|-)E[0-9]+-SEM-?[12]$'
+           THEN
+             ((substring("semesterId" FROM 'E([0-9]+)-SEM')::int - 1) * 2)
+             + (substring("semesterId" FROM 'SEM-?([12])$')::int - 1)
         ELSE -1
       END DESC,
       "semesterId" DESC
@@ -252,12 +251,11 @@ export function studentLatestResultsSql(schema: string): string {
       WHERE "studentId" = $1
       GROUP BY "semesterId"
       ORDER BY
-        CASE
-          WHEN split_part("semesterId", '-', 2) ~ '^E[0-9]+$'
-           AND split_part("semesterId", '-', 4) ~ '^SEM-[12]$'
-          THEN
-            ((substring(split_part("semesterId", '-', 2) FROM 2)::int - 1) * 2)
-            + (substring(split_part("semesterId", '-', 4) FROM 5)::int - 1)
+         CASE
+           WHEN upper("semesterId") ~ '(^|-)E[0-9]+-SEM-?[12]$'
+           THEN
+             ((substring("semesterId" FROM 'E([0-9]+)-SEM')::int - 1) * 2)
+             + (substring("semesterId" FROM 'SEM-?([12])$')::int - 1)
           ELSE -1
         END DESC,
         "semesterId" DESC
