@@ -191,7 +191,8 @@ function normalizeStudentId(value) {
 }
 
 function isValidStudentId(id) {
-  return /^[OS]\d{6}$/.test(id);
+  // RGUKT campus prefixes: O = Ongole, S = Srikakulam, N = Nuzvid, R = RK Valley.
+  return /^[OSNR]\d{6}$/.test(id);
 }
 
 function normalizeBatch(value) {

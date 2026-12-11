@@ -24,6 +24,8 @@ test("normalizes student IDs", () => {
   assert.equal(normalizeStudentId("s219999"), "S219999");
   assert.equal(isValidStudentId("O219999"), true);
   assert.equal(isValidStudentId("S219999"), true);
+  assert.equal(isValidStudentId("N220102"), true);
+  assert.equal(isValidStudentId("R230858"), true);
   assert.equal(isValidStudentId("O21999"), false);
   assert.equal(isValidStudentId("X219999"), false);
 });
