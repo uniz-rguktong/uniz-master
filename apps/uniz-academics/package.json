@@ -53,7 +53,7 @@
     "@types/jsonwebtoken": "^9.0.6",
     "@types/node": "^26.6.10",
     "@types/pdfkit": "^0.17.7",
-    "prisma": "^6.4.1",
+    "prisma": "^7.10.1",
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.4.5"
