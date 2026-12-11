@@ -6,10 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/prerender-og.mjs",
-    "test": "node scripts/og-assert.mjs",
+    "test": "node --import ./test/register-ts.mjs --test test/*.test.ts && node scripts/og-assert.mjs",
     "lint": "eslint . && npm run lint:hex",
     "lint:hex": "node scripts/lint-hex.mjs",
-    "test": "node --import ./test/register-ts.mjs --test test/*.test.ts && node scripts/og-assert.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -27,10 +26,10 @@
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "7.18.7",
+    "react-router": "7.18.7",
+    "react-router-dom": "^7.18.7",
     "tailwind-merge": "^3.7.1",
-    "three": "^0.187.0",
-    "react-router": "7.18.7"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

@@ -77,9 +77,9 @@
     "typescript": "^5.5.3"
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-arm64-musl": "4.68.8",
-    "@rollup/rollup-linux-x64-gnu": "4.68.8",
-    "@rollup/rollup-linux-x64-musl": "4.68.8"
+    "@rollup/rollup-linux-arm64-musl": "4.70.0",
+    "@rollup/rollup-linux-x64-gnu": "4.70.0",
+    "@rollup/rollup-linux-x64-musl": "4.70.0"
   },
   "overrides": {
     "undici": "^6.22.1",
