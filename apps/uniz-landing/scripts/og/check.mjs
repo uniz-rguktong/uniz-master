@@ -17,6 +17,7 @@ const REQUIRED = [
   "og:title",
   "og:description",
   "og:image",
+  "og:image:secure_url",
   "og:url",
   "og:type",
   "og:site_name",
@@ -24,6 +25,7 @@ const REQUIRED = [
   "twitter:title",
   "twitter:description",
   "twitter:image",
+  "twitter:image:alt",
   "canonical",
   "theme-color",
 ];
@@ -107,7 +109,9 @@ function problemsFor(html, meta, check) {
   if (tags["og:description"] !== meta.description) problems.push("og:description");
   if (tags.description !== meta.description) problems.push("description");
   if (tags["og:image"] !== meta.image) problems.push(`og:image "${tags["og:image"]}"`);
+  if (tags["og:image:secure_url"] !== meta.image) problems.push("og:image:secure_url");
   if (tags["twitter:image"] !== meta.image) problems.push("twitter:image");
+  if (tags["twitter:image:alt"] !== meta.imageAlt) problems.push("twitter:image:alt");
   if (tags["og:url"] !== meta.url) problems.push(`og:url "${tags["og:url"]}"`);
   if (tags.canonical !== meta.url) problems.push(`canonical "${tags.canonical}"`);
   if (tags["og:type"] !== meta.type) problems.push(`og:type "${tags["og:type"]}"`);
