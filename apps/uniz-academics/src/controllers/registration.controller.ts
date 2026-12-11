@@ -2146,18 +2146,23 @@ export const getCurrentSubjects = async (
         },
       },
     });
-    const activeSem = activeSemesters
-      .sort((a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a))[0];
+    const sortedSemesters = activeSemesters.sort(
+      (a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a),
+    );
+    const activeSem = sortedSemesters[0];
 
     if (!activeSem) {
       return res.json({ semester: null, subjects: [] });
     }
 
-    // 2. Fetch registrations for this student in this semester
+    // 2. Fetch the latest two semester records so students can see the
+    // previous semester alongside the running semester.
+    const visibleSemesters = sortedSemesters.slice(0, 2);
+    const visibleSemesterIds = visibleSemesters.map((semester) => semester.id);
     const registrations = await prisma.registration.findMany({
       where: {
         studentId: { equals: requestedId, mode: "insensitive" },
-        semesterId: activeSem.id,
+        semesterId: { in: visibleSemesterIds },
         status: "REGISTERED",
       },
       include: {
@@ -2168,27 +2173,42 @@ export const getCurrentSubjects = async (
 
     const regAllocations = await prisma.branchAllocation.findMany({
       where: {
-        semesterId: activeSem.id,
+        semesterId: { in: visibleSemesterIds },
         subjectId: { in: registrations.map((r) => r.subjectId) },
       },
     });
-    const allocBySubject = new Map(regAllocations.map((a) => [a.subjectId, a]));
+    const allocBySubject = new Map(
+      regAllocations.map((allocation) => [
+        `${allocation.semesterId}:${allocation.subjectId}`,
+        allocation,
+      ]),
+    );
+
+    const semesterPayload = visibleSemesters.map((semester) => ({
+      ...semester,
+      subjects: registrations
+        .filter((registration) => registration.semesterId === semester.id)
+        .map((registration) => {
+          const alloc = allocBySubject.get(
+            `${semester.id}:${registration.subjectId}`,
+          );
+          return {
+            ...registration,
+            subject: {
+              ...registration.subject,
+              code: alloc?.customCode?.trim() || registration.subject.code,
+              name: alloc?.customName?.trim() || registration.subject.name,
+              internalCode: registration.subject.code,
+            },
+          };
+        }),
+    }));
 
     res.json({
       semester: activeSem,
-      subjects: registrations.map((r) => {
-        const alloc = allocBySubject.get(r.subjectId);
-        return {
-          ...r,
-          subject: {
-            ...r.subject,
-            code: alloc?.customCode?.trim() || r.subject.code,
-            name: alloc?.customName?.trim() || r.subject.name,
-            internalCode: r.subject.code,
-          },
-        };
-      }),
-      alreadyRegistered: registrations.length > 0,
+      subjects: semesterPayload[0]?.subjects || [],
+      semesters: semesterPayload,
+      alreadyRegistered: (semesterPayload[0]?.subjects.length || 0) > 0,
     });
   } catch (error) {
     console.error("Get Current Subjects Error:", error);

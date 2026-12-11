@@ -37,10 +37,14 @@ export default function RegisteredSubjectsPanel({
   semester,
   subjects,
   compact = false,
+  emptyTitle = "No registered subjects yet",
+  emptyBody,
 }: {
   semester: SemesterInfo | null;
   subjects: RegisteredSubjectRow[];
   compact?: boolean;
+  emptyTitle?: string;
+  emptyBody?: string;
 }) {
   if (!semester) {
     return (
@@ -139,8 +143,11 @@ export default function RegisteredSubjectsPanel({
 
       {subjects.length === 0 ? (
         <EmptyState
-          title="No registered subjects yet"
-          body={`You have not completed registration for ${semester.name}. Use the Register tab when enrollment is open.`}
+          title={emptyTitle}
+          body={
+            emptyBody ||
+            `You have not completed registration for ${semester.name}. Use the Register tab when enrollment is open.`
+          }
         />
       ) : (
         <Table columns={columns} rows={subjects} getRowId={(row) => row.id} />

@@ -308,8 +308,8 @@ function GraphCard({
   const stroke = SERIES_COLORS.includes(color) ? color : "var(--navy-600)";
   return (
     <Panel title={title} className="h-full">
-      <div className="flex flex-col gap-4 min-[821px]:flex-row min-[821px]:items-start">
-        <div className="h-[220px] min-w-0 w-full flex-1">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+        <div className="h-[220px] min-w-0 w-full flex-1 basis-0">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
               data={data}
@@ -344,7 +344,7 @@ function GraphCard({
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <div className="min-[821px]:max-w-[180px]">
+        <div className="min-w-0 xl:w-[180px] xl:shrink-0">
           <p className="text-dense leading-5 text-text-2">{subtitle}</p>
           <p className="mt-2 text-dense leading-5 text-text-2">{label}</p>
           <p className="mt-1 font-sans text-[28px] font-semibold leading-9 text-head tabular-nums">
