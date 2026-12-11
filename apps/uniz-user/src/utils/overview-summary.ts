@@ -224,7 +224,8 @@ export function studentLatestSgpaSql(schema: string): string {
     )
     SELECT "semesterId" AS semester,
            ROUND(
-             SUM(grade * credits)::numeric / NULLIF(SUM(credits), 0),
+              SUM(grade * credits)::numeric
+                / NULLIF(SUM(credits)::numeric, 0::numeric),
              2
            )::float AS sgpa
     FROM ranked
