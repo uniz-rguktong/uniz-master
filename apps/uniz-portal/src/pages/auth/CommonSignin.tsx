@@ -27,7 +27,6 @@ import {
   mustChangePassword,
   setMustChangePassword,
 } from "@/utils/portalSession";
-import { TurnstileLoadingPlaceholder } from "../../components/ui/TurnstileLoadingPlaceholder";
 import { prefetchTurnstile } from "../../utils/prefetchTurnstile";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -325,7 +324,7 @@ const TURNSTILE_OPTIONS = {
   retryInterval: 2000,
   refreshExpired: "auto",
   refreshTimeout: "auto",
-  appearance: "interaction-only",
+  appearance: "always",
   execution: "render",
 } as const;
 
@@ -337,23 +336,20 @@ const TURNSTILE_SCRIPT_OPTIONS = {
   onLoadCallbackName: "onloadTurnstileCallback",
 } as const;
 
-/** Turnstile — script starts in index.html; the widget renders on mount. */
+/** Turnstile — script starts in index.html; the Cloudflare widget renders on mount. */
 function TurnstileWidget({
   turnstileRef,
   captchaTokenRef,
   onTokenChange,
   onStatusChange,
   onProblem,
-  status,
 }: {
   turnstileRef: React.RefObject<any>;
   captchaTokenRef: React.MutableRefObject<string | null>;
   onTokenChange: (token: string | null) => void;
   onStatusChange: (status: "loading" | "ready" | "error") => void;
   onProblem: () => void;
-  status: "loading" | "ready" | "error";
 }) {
-  const [widgetMounted, setWidgetMounted] = useState(false);
   const problemRef = useRef(onProblem);
   problemRef.current = onProblem;
 
@@ -370,22 +366,15 @@ function TurnstileWidget({
   }
 
   return (
-    <div className="flex w-full flex-col items-center">
-      {!widgetMounted && status === "loading" ? (
-        <div className="flex w-full justify-center py-1">
-          <TurnstileLoadingPlaceholder compact />
-        </div>
-      ) : null}
+    <div className="flex w-full justify-center py-1">
       <Turnstile
         ref={turnstileRef}
         siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
         scriptOptions={TURNSTILE_SCRIPT_OPTIONS}
         options={TURNSTILE_OPTIONS}
-        onWidgetLoad={() => setWidgetMounted(true)}
         onSuccess={(token) => {
           captchaTokenRef.current = token;
           onTokenChange(token);
-          setWidgetMounted(true);
           onStatusChange("ready");
         }}
         onExpire={() => {
@@ -402,12 +391,10 @@ function TurnstileWidget({
 
 function CaptchaStatus({
   status,
-  hasToken,
   waitingOnSubmit,
   onRetry,
 }: {
   status: "loading" | "ready" | "error";
-  hasToken: boolean;
   waitingOnSubmit?: boolean;
   onRetry: () => void;
 }) {
@@ -420,27 +407,22 @@ function CaptchaStatus({
     return null;
   }
 
-  if (status === "error") {
-    return (
-      <Alert tone="warning">
-        Security check didn’t finish.{" "}
-        <button
-          type="button"
-          className="font-semibold underline underline-offset-2"
-          onClick={onRetry}
-        >
-          Try again
-        </button>
-      </Alert>
-    );
+  if (status !== "error") {
+    return null;
   }
 
-  // Success only with a live token. "ready" without one is a spent check.
-  if (hasToken) {
-    return <Alert tone="success">Security check complete</Alert>;
-  }
-
-  return null;
+  return (
+    <Alert tone="warning">
+      Security check didn’t finish.{" "}
+      <button
+        type="button"
+        className="font-semibold underline underline-offset-2"
+        onClick={onRetry}
+      >
+        Try again
+      </button>
+    </Alert>
+  );
 }
 
 // ─── Main Signin Component ────────────────────────────────────
@@ -649,11 +631,9 @@ export default function Signin({ type }: SigninProps) {
           return;
         }
         setMustChangePassword(false);
-        if (portal === "admin") {
-          setTimeout(() => navigate(postLoginPath("admin"), { replace: true }), 100);
-          return;
-        }
-        navigate(postLoginPath(portal), { replace: true });
+        // Full reload so every page boots with the new session instead of
+        // rendering against stale in-memory state from the login screen.
+        window.location.replace(postLoginPath(portal));
       };
 
       if (type === "student" && token && data.role === "student") {
@@ -1055,11 +1035,9 @@ export default function Signin({ type }: SigninProps) {
                   setCaptchaStatus(next);
                 }}
                 onProblem={noteCaptchaProblem}
-                status={captchaStatus}
               />
               <CaptchaStatus
                 status={captchaStatus}
-                hasToken={!!captchaToken}
                 waitingOnSubmit={waitingForCaptcha}
                 onRetry={retryCaptcha}
               />

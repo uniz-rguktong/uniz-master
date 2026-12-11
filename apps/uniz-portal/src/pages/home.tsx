@@ -53,8 +53,8 @@ const Home = () => {
               Campus tools for RGUKT Ongole students
             </h1>
             <p className="mt-4 max-w-[34rem] text-[17px] leading-[27px] text-text-2 min-[821px]:text-lede min-[821px]:leading-[30px]">
-              Academics, semester registration, outpasses, and campus updates in
-              one signed in place.
+              Academics, attendance, semester registration, and campus updates in
+              one place.
             </p>
             <div className="mt-8 flex flex-col gap-3 min-[821px]:flex-row min-[821px]:items-center">
               <Button
@@ -64,7 +64,7 @@ const Home = () => {
                 onFocus={prefetchTurnstile}
                 onClick={() => navigate("/student/signin")}
               >
-                Sign in
+                Get started
               </Button>
             </div>
           </div>

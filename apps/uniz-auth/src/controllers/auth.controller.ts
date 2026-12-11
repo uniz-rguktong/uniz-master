@@ -786,9 +786,10 @@ export const changePassword = async (
     // Verify current password
     // The forced screen has no current-password field: the login just proved it.
     if (currentPassword) {
-      const isValid = await comparePassword(
+      const isValid = await comparePasswordForUser(
         currentPassword,
         targetUser.passwordHash,
+        targetUser.username,
       );
       if (!isValid) {
         return res.status(401).json({
