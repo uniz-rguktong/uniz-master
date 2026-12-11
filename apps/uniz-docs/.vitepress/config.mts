@@ -17,12 +17,14 @@ export default defineConfig({
     ['meta', { property: 'og:locale', content: 'en_IN' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:image', content: OG_IMAGE }],
+    ['meta', { property: 'og:image:secure_url', content: OG_IMAGE }],
     ['meta', { property: 'og:image:width', content: '1200' }],
     ['meta', { property: 'og:image:height', content: '630' }],
     ['meta', { property: 'og:image:type', content: 'image/png' }],
     ['meta', { property: 'og:image:alt', content: 'uniZ Docs — RGUKT Ongole' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:image', content: OG_IMAGE }],
+    ['meta', { name: 'twitter:image:alt', content: 'uniZ Docs — RGUKT Ongole' }],
   ],
   transformHead(context) {
     const pageTitle = context.pageData.title

@@ -18,7 +18,8 @@ import {
   Home,
   HelpCircle,
   ClipboardCheck,
-  PanelLeft,
+  ChevronLeft,
+  ChevronRight,
   MoreHorizontal,
 } from "lucide-react";
 import { Error } from "../App";
@@ -298,6 +299,19 @@ export default function Sidebar({ content }: MainContent) {
           collapsed ? "w-[72px]" : "w-[248px]",
         )}
       >
+        <button
+          type="button"
+          onClick={() => setCollapsed((value) => !value)}
+          className="absolute -right-3 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--sb-border)] bg-navy-900 text-navy-300 shadow-sm transition-colors hover:bg-navy-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <ChevronRight size={16} strokeWidth={2} aria-hidden />
+          ) : (
+            <ChevronLeft size={16} strokeWidth={2} aria-hidden />
+          )}
+        </button>
         <div
           className={cn(
             "flex h-16 items-center border-b border-[var(--sb-div)]",
@@ -342,14 +356,6 @@ export default function Sidebar({ content }: MainContent) {
               <LogOut size={18} strokeWidth={1.75} aria-hidden />
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setCollapsed((value) => !value)}
-            className="mt-2 flex h-10 w-full items-center justify-center rounded-md text-navy-300 hover:bg-white/[0.06] hover:text-white"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            <PanelLeft size={18} strokeWidth={1.75} aria-hidden />
-          </button>
         </div>
       </aside>
 

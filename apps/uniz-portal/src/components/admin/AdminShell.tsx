@@ -1,5 +1,13 @@
 import { useState, useRef, type ReactNode } from "react";
-import { LogOut, Search, Menu, X, type LucideIcon } from "lucide-react";
+import {
+  LogOut,
+  Search,
+  Menu,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import ProfilePopup from "@/pages/admin/ProfilePopup";
 import {
@@ -143,11 +151,26 @@ export default function AdminShell({
   const sidebar = (mobile: boolean) => (
     <aside
       className={cn(
-        "flex h-full min-h-0 w-[248px] shrink-0 flex-col border-r border-[var(--sb-border)] bg-navy-900 text-navy-300",
+        "relative flex h-full min-h-0 w-[248px] shrink-0 flex-col border-r border-[var(--sb-border)] bg-navy-900 text-navy-300",
         mobile ? "h-dvh w-[280px]" : isSidebarOpen ? "w-[248px]" : "w-[72px]",
       )}
       data-admin-chrome=""
     >
+      {mobile ? null : (
+        <button
+          type="button"
+          onClick={() => setIsSidebarOpen((value) => !value)}
+          className="absolute -right-3 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--sb-border)] bg-navy-900 text-navy-300 shadow-sm transition-colors hover:bg-navy-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          aria-label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          title={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+        >
+          {isSidebarOpen ? (
+            <ChevronLeft size={16} strokeWidth={2} aria-hidden />
+          ) : (
+            <ChevronRight size={16} strokeWidth={2} aria-hidden />
+          )}
+        </button>
+      )}
       <div
         className={cn(
           "flex h-16 shrink-0 items-center border-b border-[var(--sb-div)] px-3",
@@ -269,16 +292,6 @@ export default function AdminShell({
             <LogOut size={18} strokeWidth={1.75} aria-hidden />
           </button>
         </div>
-        {mobile ? null : (
-          <button
-            type="button"
-            onClick={() => setIsSidebarOpen((value) => !value)}
-            className="mt-2 flex h-10 w-full items-center justify-center rounded-md text-small font-medium text-navy-300 hover:bg-white/[0.06] hover:text-white"
-            aria-label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-          >
-            {isSidebarOpen ? "Collapse" : "Expand"}
-          </button>
-        )}
       </div>
     </aside>
   );

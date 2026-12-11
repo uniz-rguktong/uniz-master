@@ -7,8 +7,8 @@ export const SITE_NAME = "uniZ";
 export const DEFAULT_OG_IMAGE = "https://uniz.rguktong.in/og/uniz.png";
 
 export const HOME_SEO = {
-  title: "uniZ — Campus platform for RGUKT students",
-  description: `Manage academics, semester registration, outpasses, and campus updates in one place. Built for ${UNIZ_CAMPUS_LABEL} students.`,
+  title: "uniZ — RGUKT Ongole campus portal",
+  description: `Attendance, results, semester registration, and campus updates in one place for ${UNIZ_CAMPUS_LABEL} students.`,
 } as const;
 
 export const homePageSchema = {
