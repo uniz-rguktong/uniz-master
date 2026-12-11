@@ -24,6 +24,12 @@ for dir in "${SERVICES[@]}"; do
   echo "[ci-build] $name"
 
   if [ -f "$path/prisma/schema.prisma" ]; then
+    # npm workspaces may hoist @prisma/client to the repository root while
+    # keeping the Prisma CLI inside the service workspace. Prisma requires
+    # both packages to resolve from the same workspace level.
+    mkdir -p "$path/node_modules/@prisma"
+    ln -sfn "../../../../node_modules/@prisma/client" \
+      "$path/node_modules/@prisma/client"
     (cd "$path" && npx prisma generate)
   fi
 

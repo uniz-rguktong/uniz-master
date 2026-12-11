@@ -26,7 +26,7 @@ import {
   visibleNotificationsSql,
 } from "../utils/overview-summary";
 
-const OVERVIEW_CACHE_KEY = "admin:overview-summary:v2";
+const OVERVIEW_CACHE_KEY = "admin:overview-summary:v3";
 const CACHE_TTL_SEC = 60;
 
 const OVERVIEW_ROLES = new Set([

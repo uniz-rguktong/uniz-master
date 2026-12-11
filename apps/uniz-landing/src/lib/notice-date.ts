@@ -9,16 +9,14 @@ export function parseSafeDate(dateStr?: string) {
   if (parts) {
     const day = parseInt(parts[1], 10);
     const year = parseInt(parts[3], 10);
-    let month = 0;
-
-    if (isNaN(parseInt(parts[2], 10))) {
+    const month = isNaN(parseInt(parts[2], 10))
+      ? (() => {
       const mStr = parts[2].toLowerCase();
       const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-      month = months.findIndex(m => mStr.startsWith(m));
-      if (month === -1) month = 0;
-    } else {
-      month = parseInt(parts[2], 10) - 1; // 0-indexed month
-    }
+      const index = months.findIndex(m => mStr.startsWith(m));
+      return index === -1 ? 0 : index;
+    })()
+      : parseInt(parts[2], 10) - 1; // 0-indexed month
 
     d = new Date(year, month, day);
     if (!isNaN(d.getTime())) return d;

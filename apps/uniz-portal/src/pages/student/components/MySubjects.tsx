@@ -18,6 +18,7 @@ interface Semester {
 interface CurrentSubjectsResponse {
   semester: Semester | null;
   subjects: RegisteredSubjectRow[];
+  semesters?: Array<Semester & { subjects: RegisteredSubjectRow[] }>;
   alreadyRegistered?: boolean;
 }
 
@@ -74,6 +75,7 @@ export default function MySubjects({
 
   const hasRegistered = (data?.subjects?.length ?? 0) > 0;
   const showRegisterTab = !hasRegistered && registrationOpen;
+  const semesterHistory = data?.semesters || [];
 
   if (loading) {
     return (
@@ -107,10 +109,28 @@ export default function MySubjects({
       />
 
       {activeTab === "subjects" ? (
-        <RegisteredSubjectsPanel
-          semester={data?.semester ?? null}
-          subjects={data?.subjects ?? []}
-        />
+        <div className="space-y-10">
+          {semesterHistory.length > 0 ? (
+            semesterHistory.map((semester, index) => (
+              <RegisteredSubjectsPanel
+                key={semester.id}
+                semester={semester}
+                subjects={semester.subjects}
+                emptyTitle={index === 0 ? "Yet to come" : "No registered subjects"}
+                emptyBody={
+                  index === 0
+                    ? `Registration for ${semester.name} has not been completed yet.`
+                    : `No registered subjects were recorded for ${semester.name}.`
+                }
+              />
+            ))
+          ) : (
+            <RegisteredSubjectsPanel
+              semester={data?.semester ?? null}
+              subjects={data?.subjects ?? []}
+            />
+          )}
+        </div>
       ) : showRegisterTab ? (
         <CourseRegistration
           branch={branch}

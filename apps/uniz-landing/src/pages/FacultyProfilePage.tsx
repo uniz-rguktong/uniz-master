@@ -46,12 +46,9 @@ function allBioEntries(bio: Record<string, unknown>) {
       return s !== "" && s.toLowerCase() !== "null";
     })
     .map(([key, val]) => {
-      let items: string[] = [];
-      if (Array.isArray(val)) {
-        items = val.filter(Boolean).map(String);
-      } else {
-        items = String(val).split("\n").filter(Boolean);
-      }
+      const items = Array.isArray(val)
+        ? val.filter(Boolean).map(String)
+        : String(val).split("\n").filter(Boolean);
       return { key, items: items.map(i => i.trim()).filter(Boolean) };
     })
     .filter(e => e.items.length > 0);
