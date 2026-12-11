@@ -365,9 +365,8 @@ const subjectsData: any = {
           "Open Elective-I",
           "English-Language communication Skills Lab-I -III",
           "Mini Project",
-          "Summer Internship",
         ],
-        credits: [4, 4, 3, 3, 3, 1.5, 3, 3],
+        credits: [4, 4, 3, 3, 3, 1.5, 3],
       },
       ECE: {
         names: [
@@ -403,9 +402,8 @@ const subjectsData: any = {
           "English Language Communication Skills Lab-III",
           "Transportation Engineering Lab",
           "Personality and Professional Development Skills",
-          "Summer Internship",
         ],
-        credits: [2.5, 4, 3, 3, 3, 1.5, 1.5, 1.5, 3],
+        credits: [2.5, 4, 3, 3, 3, 1.5, 1.5, 1.5],
       },
       MECH: {
         names: [
@@ -430,8 +428,9 @@ const subjectsData: any = {
           "Open Elective-IV",
           "Project-II",
           "Community Service",
+          "Summer Internship",
         ],
-        credits: [3, 3, 3, 6, 2],
+        credits: [3, 3, 3, 6, 2, 3],
       },
       ECE: {
         names: [
@@ -462,8 +461,9 @@ const subjectsData: any = {
           "Open Elective Course-1",
           "Project-1",
           "Seminar",
+          "Summer Internship",
         ],
-        credits: [3, 3, 3, 3, 4, 0],
+        credits: [3, 3, 3, 3, 4, 0, 3],
       },
       MECH: {
         names: [

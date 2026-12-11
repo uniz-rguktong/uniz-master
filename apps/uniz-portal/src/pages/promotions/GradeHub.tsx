@@ -13,7 +13,6 @@ import { Download } from "lucide-react";
 import { GET_GRADES, DOWNLOAD_GRADES } from "../../api/endpoints";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/Button";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Table, type TableColumn } from "@/components/ui/table";
@@ -145,6 +144,7 @@ export default function GradeHub() {
 
         const formattedGrades = data.grades.map((g: any) => ({
           subject: g.subject.name,
+          code: g.subject.code,
           credits: g.subject.credits,
           grade: pointToGrade(g.grade),
           points: g.grade,
@@ -236,6 +236,7 @@ export default function GradeHub() {
   type GradeRow = {
     id: string;
     subject: string;
+    code?: string;
     credits: number;
     grade: string;
     points: number;
@@ -250,14 +251,18 @@ export default function GradeHub() {
       cell: (row) => (
         <span className="font-medium text-head">
           {row.subject}
-          {row.attemptNumber && row.attemptNumber > 1 ? (
-            <Badge tone="neutral" className="ml-2">
-              Remedial
-            </Badge>
-          ) : null}
           <span className="mt-0.5 block text-small font-normal text-text-2 sm:hidden">
             {Number(row.credits).toFixed(1)} credits
           </span>
+        </span>
+      ),
+    },
+    {
+      id: "code",
+      header: "Subject code",
+      cell: (row) => (
+        <span className="font-mono text-small text-text-2">
+          {row.code || "—"}
         </span>
       ),
     },
@@ -284,23 +289,13 @@ export default function GradeHub() {
         </span>
       ),
     },
-    {
-      id: "status",
-      header: "Status",
-      meta: true,
-      cell: (row) =>
-        row.grade === "R" ? (
-          <Badge tone="error">Fail</Badge>
-        ) : (
-          <Badge tone="success">Pass</Badge>
-        ),
-    },
   ];
 
   const toRows = (items: any[] | undefined, prefix: string): GradeRow[] =>
     (items || []).map((item, index) => ({
       id: `${prefix}-${index}`,
       subject: item.subject,
+      code: item.code,
       credits: item.credits,
       grade: item.grade,
       points: item.points,
@@ -416,55 +411,50 @@ export default function GradeHub() {
         />
       ) : (
         <div ref={resultsRef} className="space-y-8">
-          <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
-            <div>
-              <h2 className="font-serif text-[28px] font-normal leading-9 text-head">
-                {grades.year} / {grades.semester}
-              </h2>
-              <p className="mt-1 text-dense text-text-2">
-                {subjectCount} {subjectCount === 1 ? "subject" : "subjects"}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="compact"
-              onClick={() => downloadReport("REGULAR")}
-            >
-              <Download size={16} aria-hidden />
-              Download PDF
-            </Button>
+          <header className="space-y-2 text-center">
+            <h2 className="font-sans text-[30px] font-semibold leading-9 tracking-[-0.03em] text-head sm:text-[36px] sm:leading-10">
+              {grades.year} {grades.semester} results
+            </h2>
+            <p className="text-dense text-text-2">
+              {subjectCount} {subjectCount === 1 ? "subject" : "subjects"}
+            </p>
           </header>
 
-          <div className="grid border-y border-navy-800 bg-navy-900 text-white sm:grid-cols-3 sm:divide-x sm:divide-white/15">
-            <div className="flex items-baseline justify-between gap-4 px-5 py-4">
-              <span className="text-dense text-navy-300">SGPA</span>
-              <span className="text-[26px] font-semibold leading-8 tabular-nums">
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 border-y border-navy-800 bg-navy-900 px-5 py-3 text-white">
+            <span className="text-dense text-navy-300">
+              SGPA{" "}
+              <strong className="ml-1 text-[18px] font-semibold text-white tabular-nums">
                 {formatGpa(grades.gpa)}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-4 border-t border-white/15 px-5 py-4 sm:border-t-0">
-              <span className="text-dense text-navy-300">CGPA</span>
-              <span className="text-[26px] font-semibold leading-8 tabular-nums">
+              </strong>
+            </span>
+            <span className="text-dense text-navy-300">
+              CGPA{" "}
+              <strong className="ml-1 text-[18px] font-semibold text-white tabular-nums">
                 {formatGpa(grades.cgpa)}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-4 border-t border-white/15 px-5 py-4 sm:border-t-0">
-              <span className="text-dense text-navy-300">Backlogs</span>
-              <span className="text-[26px] font-semibold leading-8 tabular-nums">
+              </strong>
+            </span>
+            <span className="text-dense text-navy-300">
+              Backlogs{" "}
+              <strong className="ml-1 text-[18px] font-semibold text-white tabular-nums">
                 {activeBacklogs}
-              </span>
-            </div>
+              </strong>
+            </span>
           </div>
 
           {grades.regular?.length > 0 ? (
             <section className="overflow-hidden border border-navy-100 bg-surface">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-navy-100 px-4 py-4 sm:px-5">
-                <div>
-                  <h2 className="font-serif text-[22px] font-normal leading-7 text-head">
-                    Regular results
-                  </h2>
-                  <p className="mt-1 text-dense text-text-2">First attempt</p>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-4 py-3 sm:px-5">
+                <h3 className="text-[18px] font-semibold text-head">
+                  Regular results
+                </h3>
+                <Button
+                  variant="outline"
+                  size="compact"
+                  onClick={() => downloadReport("REGULAR")}
+                >
+                  <Download size={16} aria-hidden />
+                  Download PDF
+                </Button>
               </div>
               <Table
                 tone="navy"
@@ -477,15 +467,10 @@ export default function GradeHub() {
 
           {grades.remedial?.length > 0 ? (
             <section className="overflow-hidden border border-navy-100 bg-surface">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-navy-100 px-4 py-4 sm:px-5">
-                <div>
-                  <h2 className="font-serif text-[22px] font-normal leading-7 text-head">
-                    Remedial results
-                  </h2>
-                  <p className="mt-1 text-dense text-text-2">
-                    Latest attempt for each subject
-                  </p>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-4 py-3 sm:px-5">
+                <h3 className="text-[18px] font-semibold text-head">
+                  Remedial results
+                </h3>
                 <Button
                   variant="outline"
                   size="compact"
@@ -502,12 +487,6 @@ export default function GradeHub() {
                 getRowId={(row) => row.id}
               />
             </section>
-          ) : null}
-
-          {grades.motivational_messages ? (
-            <p className="rounded-lg border border-border bg-surface px-4 py-3 text-dense leading-5 text-text-2">
-              "{grades.motivational_messages}"
-            </p>
           ) : null}
         </div>
       )}

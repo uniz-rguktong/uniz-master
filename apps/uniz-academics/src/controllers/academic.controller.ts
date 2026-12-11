@@ -489,9 +489,7 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
         )
       : allGrades;
 
-    const cutoffRank = isFiltered
-      ? semesterRankFromSelection(y, sem)
-      : null;
+    const cutoffRank = isFiltered ? semesterRankFromSelection(y, sem) : null;
     const summary = summarizeGrades(allGrades, cutoffRank);
 
     // Only return GPA keys for the semester(s) on screen. The frontend uses
@@ -510,8 +508,7 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
       (sem && y
         ? Object.keys(summary.gpaBySemester).find(
             (semesterId) =>
-              semesterRank(semesterId) ===
-              semesterRankFromSelection(y, sem),
+              semesterRank(semesterId) === semesterRankFromSelection(y, sem),
           )
         : undefined) ||
       (sem ? sem.toUpperCase() : undefined);
@@ -1772,6 +1769,19 @@ export const addSubject = async (req: AuthenticatedRequest, res: Response) => {
       message:
         "Invalid semester code. Allowed values are: " +
         validSemesters.join(", "),
+    });
+  }
+
+  const normalizedName = String(name).trim().toLowerCase();
+  const normalizedSemester = String(semester).trim().toUpperCase();
+  if (
+    (normalizedName === "summer internship" ||
+      normalizedName === "summer internship project") &&
+    normalizedSemester === "E3-SEM-2"
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Summer internship subjects belong to E4-SEM-1.",
     });
   }
 
