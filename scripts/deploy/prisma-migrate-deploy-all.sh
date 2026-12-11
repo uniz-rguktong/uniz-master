@@ -153,7 +153,7 @@ migrate_one() {
   # double precision. The migration is transactional, so roll back that
   # failed attempt and retry the corrected SQL on the next deploy.
   if echo "$out" | grep -q "20261211170000_normalize_attendance_percentages" &&
-    echo "$out" | grep -q "round(double precision, integer)"; then
+    (echo "$out" | grep -q "round(double precision, integer)" || echo "$out" | grep -q "P3009"); then
     echo "[Prisma] $app: recovering failed attendance normalization migration..."
     $PRISMA migrate resolve --rolled-back 20261211170000_normalize_attendance_percentages
     $PRISMA migrate deploy
