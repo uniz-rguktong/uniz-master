@@ -13,7 +13,6 @@ import {
   CalendarCheck,
   LogOut,
   AlertCircle,
-  X,
   Lock,
   Home,
   HelpCircle,
@@ -90,7 +89,6 @@ export default function Sidebar({ content }: MainContent) {
   const mainRef = useRef<HTMLDivElement>(null);
 
   const [showConfirm, setShowConfirm] = useState(false);
-  const [showNotice, setShowNotice] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -277,22 +275,6 @@ export default function Sidebar({ content }: MainContent) {
 
   return (
     <div className="min-h-screen bg-bg text-text">
-      {!enableOutingsAndOutpasses && showNotice ? (
-        <div className="flex items-center gap-3 border-b border-border bg-tint px-4 py-3 text-small text-text-2">
-          <p className="flex-1 text-center">
-            Outpass and outing feature has been currently disabled by the administration
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowNotice(false)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            aria-label="Dismiss notice"
-          >
-            <X size={16} strokeWidth={1.75} aria-hidden />
-          </button>
-        </div>
-      ) : null}
-
       <aside
         className={cn(
           "fixed bottom-0 left-0 top-0 z-40 hidden flex-col border-r border-[var(--sb-border)] bg-navy-900 min-[821px]:flex",
