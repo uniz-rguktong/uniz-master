@@ -5,6 +5,24 @@ export function deriveSemesterSuffix(label: string): string {
   return match ? `SEM-${match[1]}` : "SEM-1";
 }
 
+/** Sort actual academic semesters, not import timestamps. */
+export function academicSemesterSortKey(semester: {
+  id: string;
+  name: string;
+  academicYear?: string | null;
+}): number {
+  const label = `${semester.name} ${semester.academicYear || ""} ${semester.id}`;
+  const year = label.match(/(?:AY[-\s]*)?(\d{4})-\d{2}/i);
+  const sem = label.match(/SEM[-\s]?([12])/i);
+  if (year && sem) return Number(year[1]) * 2 + Number(sem[1]) - 1;
+
+  const engineering = label.match(/E(\d+)[-\s]*SEM[-\s]?([12])/i);
+  if (engineering) {
+    return (Number(engineering[1]) - 1) * 2 + Number(engineering[2]) - 1;
+  }
+  return Number.NEGATIVE_INFINITY;
+}
+
 /** Canonical catalog semester string, e.g. E3-SEM-1. */
 export function canonicalSubjectSemester(
   academicYear: string | undefined,

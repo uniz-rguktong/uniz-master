@@ -209,18 +209,71 @@ export function studentAttendanceSql(schema: string): string {
 
 export function studentLatestSgpaSql(schema: string): string {
   return `
+    WITH ranked AS (
+      SELECT
+        g."semesterId",
+        g.grade,
+        s.credits,
+        ROW_NUMBER() OVER (
+          PARTITION BY g."subjectId", g."semesterId"
+          ORDER BY g."attemptNumber" DESC, COALESCE(g."passDate", g."updatedAt") DESC
+        ) AS attempt_rank
+      FROM ${schema}."Grade" g
+      JOIN ${schema}."Subject" s ON s.id = g."subjectId"
+      WHERE g."studentId" = $1
+    )
     SELECT "semesterId" AS semester,
-           ROUND(AVG("grade")::numeric, 2)::float AS sgpa
-    FROM ${schema}."Grade"
-    WHERE "studentId" = $1
+           ROUND(
+             SUM(grade * credits)::numeric / NULLIF(SUM(credits), 0),
+             2
+           )::float AS sgpa
+    FROM ranked
+    WHERE attempt_rank = 1
     GROUP BY "semesterId"
-    ORDER BY MAX("createdAt") DESC
+    ORDER BY
+      CASE
+        WHEN split_part("semesterId", '-', 2) ~ '^E[0-9]+$'
+         AND split_part("semesterId", '-', 4) ~ '^SEM-[12]$'
+        THEN
+          ((substring(split_part("semesterId", '-', 2) FROM 2)::int - 1) * 2)
+          + (substring(split_part("semesterId", '-', 4) FROM 5)::int - 1)
+        ELSE -1
+      END DESC,
+      "semesterId" DESC
     LIMIT 1
   `;
 }
 
 export function studentLatestResultsSql(schema: string): string {
   return `
+    WITH latest_semester AS (
+      SELECT "semesterId"
+      FROM ${schema}."Grade"
+      WHERE "studentId" = $1
+      GROUP BY "semesterId"
+      ORDER BY
+        CASE
+          WHEN split_part("semesterId", '-', 2) ~ '^E[0-9]+$'
+           AND split_part("semesterId", '-', 4) ~ '^SEM-[12]$'
+          THEN
+            ((substring(split_part("semesterId", '-', 2) FROM 2)::int - 1) * 2)
+            + (substring(split_part("semesterId", '-', 4) FROM 5)::int - 1)
+          ELSE -1
+        END DESC,
+        "semesterId" DESC
+      LIMIT 1
+    ),
+    ranked AS (
+      SELECT
+        g.*,
+        ROW_NUMBER() OVER (
+          PARTITION BY g."subjectId"
+          ORDER BY g."attemptNumber" DESC, COALESCE(g."passDate", g."updatedAt") DESC
+        ) AS attempt_rank
+      FROM ${schema}."Grade" g
+      JOIN latest_semester ls ON ls."semesterId" = g."semesterId"
+      WHERE g."studentId" = $1
+    )
     SELECT
       COALESCE(
         NULLIF("subjectName", ''),
@@ -229,9 +282,9 @@ export function studentLatestResultsSql(schema: string): string {
         'Subject'
       ) AS subject,
       "grade"::float AS grade
-    FROM ${schema}."Grade"
-    WHERE "studentId" = $1
-    ORDER BY "createdAt" DESC
+    FROM ranked
+    WHERE attempt_rank = 1
+    ORDER BY COALESCE("subjectCode", ''), subject
     LIMIT 4
   `;
 }
@@ -245,8 +298,10 @@ export function studentRegistrationSql(schema: string): string {
     LEFT JOIN ${schema}."Registration" r
       ON r."semesterId" = sem.id AND r."studentId" = $1
     WHERE sem.status::text <> 'DRAFT'
-    GROUP BY sem.id, sem.name, sem.status, sem."createdAt"
-    ORDER BY sem."createdAt" DESC
+    GROUP BY sem.id, sem.name, sem.status, sem."academicYear", sem."createdAt"
+    ORDER BY sem."academicYear" DESC,
+             CASE WHEN sem.name ILIKE '%SEM-2%' THEN 2 ELSE 1 END DESC,
+             sem."createdAt" DESC
     LIMIT 1
   `;
 }

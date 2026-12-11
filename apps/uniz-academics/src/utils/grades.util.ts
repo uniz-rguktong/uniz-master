@@ -1,0 +1,200 @@
+/**
+ * Grade summary maths shared by the results API and the PDF generator.
+ *
+ * RGUKT regulations define:
+ *   SGPA = sum(credit * grade point) / sum(credit) for a semester
+ *   CGPA = sum(SGPA * semester credit) / sum(semester credit) up to a semester
+ *
+ * When a course is cleared in a later remedial attempt, the better attempt
+ * replaces the original one and the semester it was first registered in is
+ * recomputed. Only the latest attempt per subject therefore counts.
+ */
+
+export interface GradeWithSubject {
+  subjectId: string;
+  semesterId: string;
+  grade: number;
+  attemptNumber?: number | null;
+  isRemedial?: boolean | null;
+  passDate?: Date | string | null;
+  subject?: {
+    credits?: number | null;
+  } | null;
+}
+
+export interface SemesterGpa {
+  gpa: number;
+  credits: number;
+  status: "PASSED" | "FAILED (R)";
+}
+
+export interface GradeSummary {
+  gpaBySemester: Record<string, SemesterGpa>;
+  cgpa: number;
+  totalCredits: number;
+  totalBacklogs: number;
+  effectiveGrades: GradeWithSubject[];
+}
+
+const YEAR_SEMESTER = /(?:^|-)E(\d+)-SEM-?(\d+)$/i;
+
+/** Zero-based rank of an `O21-E3-SEM-2` style semester id. */
+export function semesterRank(semesterId: string): number | null {
+  const match = YEAR_SEMESTER.exec(semesterId || "");
+  if (!match) return null;
+  return (Number(match[1]) - 1) * 2 + (Number(match[2]) - 1);
+}
+
+/**
+ * Zero-based rank represented by the API's separate `year=E4&semester=SEM-1`
+ * filters. A year without a semester covers both semesters of that year.
+ */
+export function semesterRankFromSelection(
+  year?: string | null,
+  semester?: string | null,
+): number | null {
+  const yearMatch = /E?(\d+)/i.exec(year || "");
+  if (!yearMatch) {
+    return semester ? semesterRank(semester) : null;
+  }
+
+  const rank = (Number(yearMatch[1]) - 1) * 2;
+  if (!semester) return rank + 1;
+
+  const semesterMatch = /SEM-?(\d+)/i.exec(semester);
+  if (!semesterMatch) return null;
+  return rank + (Number(semesterMatch[1]) - 1);
+}
+
+export function matchesSemesterSelection(
+  semesterId: string,
+  year?: string | null,
+  semester?: string | null,
+): boolean {
+  if (!year && !semester) return true;
+
+  const selectedRank = semesterRankFromSelection(year, semester);
+  const gradeRank = semesterRank(semesterId);
+  if (selectedRank != null && gradeRank != null) {
+    return selectedRank === gradeRank;
+  }
+
+  const normalizedSemester = String(semester || "").toUpperCase();
+  if (normalizedSemester) {
+    const id = semesterId.toUpperCase();
+    return id === normalizedSemester || id.endsWith(`-${normalizedSemester}`);
+  }
+
+  return true;
+}
+
+function attemptKey(value?: Date | string | null): number {
+  if (!value) return 0;
+  const parsed = new Date(value).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function latestAttempt(attempts: GradeWithSubject[]): GradeWithSubject {
+  return attempts.reduce((latest, current) => {
+    const latestNumber = Number(latest.attemptNumber ?? 1);
+    const currentNumber = Number(current.attemptNumber ?? 1);
+    if (currentNumber !== latestNumber) {
+      return currentNumber > latestNumber ? current : latest;
+    }
+    return attemptKey(current.passDate) >= attemptKey(latest.passDate)
+      ? current
+      : latest;
+  });
+}
+
+function earliestSemester(attempts: GradeWithSubject[]): string {
+  return attempts.reduce((earliest, current) => {
+    const earliestRank = semesterRank(earliest);
+    const currentRank = semesterRank(current.semesterId);
+    if (currentRank == null) return earliest;
+    if (earliestRank == null) return current.semesterId;
+    return currentRank < earliestRank ? current.semesterId : earliest;
+  }, attempts[0].semesterId);
+}
+
+function round2(value: number): number {
+  return Number(value.toFixed(2));
+}
+
+/**
+ * Collapse repeated attempts to one effective grade per subject. The grade
+ * comes from the latest attempt, while the credit stays attached to the
+ * semester where the course was first registered.
+ */
+export function effectiveGrades(grades: GradeWithSubject[]): GradeWithSubject[] {
+  const bySubject = new Map<string, GradeWithSubject[]>();
+
+  for (const grade of grades) {
+    const key = grade.subjectId;
+    if (!key) continue;
+    const attempts = bySubject.get(key);
+    if (attempts) attempts.push(grade);
+    else bySubject.set(key, [grade]);
+  }
+
+  return Array.from(bySubject.values()).map((attempts) => {
+    const latest = latestAttempt(attempts);
+    return { ...latest, semesterId: earliestSemester(attempts) };
+  });
+}
+
+/**
+ * Summarise a transcript. When `cutoffRank` is passed, only semesters up to
+ * and including that rank contribute to the CGPA and total credits; backlog
+ * counts always reflect the whole transcript.
+ */
+export function summarizeGrades(
+  grades: GradeWithSubject[],
+  cutoffRank: number | null = null,
+): GradeSummary {
+  const effective = effectiveGrades(grades);
+  const pointsBySemester: Record<string, number> = {};
+  const creditsBySemester: Record<string, number> = {};
+  const failedBySemester: Record<string, boolean> = {};
+  let totalPoints = 0;
+  let totalCredits = 0;
+
+  for (const grade of effective) {
+    const credits = Number(grade.subject?.credits ?? 0);
+    if (credits <= 0) continue;
+
+    const rank = semesterRank(grade.semesterId);
+    if (cutoffRank != null && (rank == null || rank > cutoffRank)) continue;
+
+    const points = Number(grade.grade) || 0;
+    const semesterId = grade.semesterId;
+
+    pointsBySemester[semesterId] =
+      (pointsBySemester[semesterId] || 0) + points * credits;
+    creditsBySemester[semesterId] =
+      (creditsBySemester[semesterId] || 0) + credits;
+    if (points === 0) failedBySemester[semesterId] = true;
+
+    totalPoints += points * credits;
+    totalCredits += credits;
+  }
+
+  const gpaBySemester: Record<string, SemesterGpa> = {};
+  for (const semesterId of Object.keys(creditsBySemester)) {
+    const credits = creditsBySemester[semesterId];
+    if (credits <= 0) continue;
+    gpaBySemester[semesterId] = {
+      gpa: round2(pointsBySemester[semesterId] / credits),
+      credits: round2(credits),
+      status: failedBySemester[semesterId] ? "FAILED (R)" : "PASSED",
+    };
+  }
+
+  return {
+    gpaBySemester,
+    cgpa: totalCredits > 0 ? round2(totalPoints / totalCredits) : 0,
+    totalCredits: round2(totalCredits),
+    totalBacklogs: effective.filter((grade) => Number(grade.grade) === 0).length,
+    effectiveGrades: effective,
+  };
+}

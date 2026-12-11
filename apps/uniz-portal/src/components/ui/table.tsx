@@ -84,6 +84,7 @@ export function Table<T>({
   skeletonRows = 6,
   sticky = false,
   stack = "sm",
+  tone = "plain",
 }: {
   columns: TableColumn<T>[];
   rows: T[];
@@ -101,7 +102,20 @@ export function Table<T>({
   sticky?: boolean;
   /** `wide` stacks into cards below 900px. `sm` keeps the list below 640px. */
   stack?: "sm" | "wide";
+  /** `navy` paints the header and hairlines in the portal navy palette. */
+  tone?: "plain" | "navy";
 }) {
+  const isNavy = tone === "navy";
+  const headerSurface = isNavy ? "bg-navy-900" : "bg-bg";
+  const headerBorder = isNavy ? "border-navy-800" : "border-border-strong";
+  const headerText = isNavy ? "text-white" : "text-text-2";
+  const rowSurface = isNavy ? "bg-surface" : "bg-bg";
+  const rowBorder = isNavy ? "border-navy-100" : "border-border";
+  const rowHover = isNavy ? "hover:bg-navy-50" : "hover:bg-tint";
+  const cellHover = isNavy ? "group-hover:bg-navy-50" : "group-hover:bg-tint";
+  const mobileCard = isNavy
+    ? "border-navy-100 bg-surface"
+    : "border-border bg-surface";
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const meta = columns.filter((column) => column.meta).slice(0, 2);
   const actionColumns = columns.filter((column) => column.actions);
@@ -183,7 +197,7 @@ export function Table<T>({
                   />
                 ))}
               </colgroup>
-              <thead className="sticky top-0 z-30 bg-bg">
+              <thead className={cn("sticky top-0 z-30", headerSurface)}>
                 <tr>
                   {columns.map((column, index) => {
                     const pin = pinLayout[index];
@@ -202,9 +216,13 @@ export function Table<T>({
                           maxWidth: grow ? undefined : pin.width,
                         }}
                         className={cn(
-                          "h-11 overflow-hidden border-b border-border-strong bg-bg px-3 text-left align-middle text-small font-semibold text-text-2",
+                          "h-11 overflow-hidden border-b px-3 text-left align-middle text-small font-semibold",
+                          headerBorder,
+                          headerSurface,
+                          headerText,
                           column.numeric && "pl-3 pr-5 text-right tabular-nums",
-                          pin.pinned && "sticky z-40 bg-bg",
+                          pin.pinned && "sticky z-40",
+                          pin.pinned && headerSurface,
                           pin.last && "shadow-[1px_0_0_var(--border)]",
                         )}
                       >
@@ -233,7 +251,7 @@ export function Table<T>({
                       className={cn(
                         "group h-16 text-dense text-text transition-colors duration-150",
                         onRowClick && "cursor-pointer",
-                        selected ? "bg-selected" : "hover:bg-tint",
+                        selected ? "bg-selected" : rowHover,
                       )}
                     >
                       {columns.map((column, index) => {
@@ -251,11 +269,15 @@ export function Table<T>({
                               maxWidth: grow ? undefined : pin.width,
                             }}
                             className={cn(
-                              "border-b border-border bg-bg px-3 py-2 align-middle",
+                              "border-b px-3 py-2 align-middle",
+                              rowBorder,
+                              rowSurface,
                               column.clip === false ? "overflow-visible" : "overflow-hidden",
                               column.numeric && "pl-3 pr-5 text-right tabular-nums",
-                              !pin.pinned && (selected ? "bg-selected" : "group-hover:bg-tint"),
-                              pin.pinned && "sticky z-20 bg-bg group-hover:bg-tint",
+                              !pin.pinned && (selected ? "bg-selected" : cellHover),
+                              pin.pinned && "sticky z-20",
+                              pin.pinned && rowSurface,
+                              pin.pinned && cellHover,
                               pin.pinned && selected && "bg-selected group-hover:bg-selected",
                               pin.last && "shadow-[1px_0_0_var(--border)]",
                             )}
@@ -291,7 +313,8 @@ export function Table<T>({
                     <article
                       key={id}
                       className={cn(
-                        "mb-3 rounded-lg border border-border bg-surface p-4",
+                        "mb-3 rounded-lg border p-4",
+                        mobileCard,
                         onRowClick && "cursor-pointer",
                         selectedId === id && "bg-selected",
                       )}
@@ -347,7 +370,10 @@ export function Table<T>({
                       ) : null}
                     </>
                   );
-                  const classes = "flex w-full items-center gap-3 border-b border-border py-3 text-left";
+                  const classes = cn(
+                    "flex w-full items-center gap-3 border-b py-3 text-left",
+                    rowBorder,
+                  );
                   if (onRowClick) {
                     return (
                       <button key={id} type="button" onClick={() => onRowClick(row)} className={classes}>
