@@ -101,7 +101,7 @@ test("overview SQL aggregates in the database", () => {
   assert.match(latestSgpa, /SUM\(grade \* credits\)/);
   assert.match(latestSgpa, /PARTITION BY g\."subjectId", g\."semesterId"/);
   assert.match(latestSgpa, /attemptNumber/);
-  assert.match(latestSgpa, /split_part\("semesterId", '-', 2\)/);
+  assert.match(latestSgpa, /substring\("semesterId" FROM 'E\(\[0-9\]\+\)-SEM'\)/);
   assert.doesNotMatch(latestSgpa, /AVG\("grade"\)/);
 
   const latestResults = studentLatestResultsSql("uniz_academics");
