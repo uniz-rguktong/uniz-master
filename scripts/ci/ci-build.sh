@@ -5,6 +5,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
+# Stop early if the lockfile lost Linux builds of native modules (sharp etc.).
+node scripts/ci/check-lockfile-platforms.cjs
+
 SERVICES=(
   uniz-auth
   uniz-user
