@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, AlertTriangle } from "lucide-react";
 import { STUDENT_HOME_SUMMARY } from "../../../api/endpoints";
@@ -25,6 +25,14 @@ type HomeSummary = {
   latestSemester: string | null;
   latestSgpa: number | null;
   latestResults: { subject: string; grade: number }[];
+  trend?: {
+    semesterId: string;
+    label: string;
+    sgpa: number | null;
+    cgpa: number | null;
+    attendancePct: number | null;
+    inProgress: boolean;
+  }[];
   registration: {
     label: string;
     detail: string;
@@ -43,6 +51,8 @@ type HomeSummary = {
     registration: boolean;
   };
 };
+
+const SemesterTrendCharts = lazy(() => import("./SemesterTrendCharts"));
 
 function formatWhen(iso?: string) {
   if (!iso) return "";
@@ -113,6 +123,10 @@ export default function StudentHomeOverview() {
             <StatSkeleton key={index} />
           ))}
         </StatGrid>
+        <div className="grid grid-cols-1 gap-6 min-[821px]:grid-cols-2">
+          <ListSkeleton rows={4} />
+          <ListSkeleton rows={4} />
+        </div>
         <div className="grid grid-cols-1 gap-6 min-[821px]:hidden">
           <ListSkeleton rows={1} panel />
           <ListSkeleton rows={5} />
@@ -154,6 +168,16 @@ export default function StudentHomeOverview() {
       : attendanceLow
         ? "Below 75%"
         : "Recorded classes";
+
+  const graded = (data.trend ?? []).filter((point) => point.sgpa !== null);
+  const sgpaDelta =
+    graded.length >= 2
+      ? (graded[graded.length - 1].sgpa as number) - (graded[graded.length - 2].sgpa as number)
+      : null;
+  const sgpaLine =
+    sgpaDelta === null || Math.abs(sgpaDelta) < 0.005
+      ? data.latestSemester || "Latest semester"
+      : `${sgpaDelta > 0 ? "▲" : "▼"} ${Math.abs(sgpaDelta).toFixed(2)} vs last sem`;
 
   const resultsSub = [
     data.latestSemester,
@@ -280,7 +304,7 @@ export default function StudentHomeOverview() {
           line={
             data.latestSgpa === null || data.latestSgpa === undefined
               ? "After results"
-              : data.latestSemester || "Latest semester"
+              : sgpaLine
           }
         />
         <OverviewStat
@@ -290,6 +314,18 @@ export default function StudentHomeOverview() {
           status={data.backlogs > 0 ? "warning" : "success"}
         />
       </StatGrid>
+      {(data.trend ?? []).length > 0 ? (
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 gap-6 min-[821px]:grid-cols-2">
+              <ListSkeleton rows={4} />
+              <ListSkeleton rows={4} />
+            </div>
+          }
+        >
+          <SemesterTrendCharts trend={data.trend ?? []} />
+        </Suspense>
+      ) : null}
       <div className="grid grid-cols-1 gap-6 min-[821px]:hidden">
         {registration()}
         {results()}

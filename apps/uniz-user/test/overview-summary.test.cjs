@@ -5,6 +5,7 @@ const {
   num,
   numOrNull,
   registrationStatus,
+  buildSemesterTrend,
   campusSnapshotSql,
   branchDistributionSql,
   grievanceSummarySql,
@@ -112,4 +113,23 @@ test("overview SQL aggregates in the database", () => {
   assert.match(latestResults, /latest_semester/);
   assert.match(latestResults, /ORDER BY COALESCE\("subjectCode", ''\)/);
   assert.match(latestResults, /LIMIT 4/);
+});
+
+test("semester trend is chronological with a running CGPA", () => {
+  const trend = buildSemesterTrend([
+    { semester: "AY-2026-27-SEM-1", points: null, credits: null, attended: 90, total: 100 },
+    { semester: "O21-E2-SEM-1", points: 80, credits: 10, attended: 88, total: 100 },
+    { semester: "O21-E1-SEM-2", points: "90", credits: "10", attended: null, total: null },
+  ]);
+  assert.deepEqual(
+    trend.map((point) => point.label),
+    ["E1 · S2", "E2 · S1", "26-27 · S1"],
+  );
+  assert.equal(trend[0].sgpa, 9);
+  assert.equal(trend[1].sgpa, 8);
+  assert.equal(trend[1].cgpa, 8.5);
+  assert.equal(trend[1].attendancePct, 88);
+  assert.equal(trend[2].sgpa, null);
+  assert.equal(trend[2].inProgress, true);
+  assert.equal(trend[2].attendancePct, 90);
 });

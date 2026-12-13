@@ -11,7 +11,7 @@ export function bootstrapCacheKey(username: string): string {
 
 /** Compact student home cards. Busted with the profile cache on write. */
 export function studentHomeSummaryKey(username: string): string {
-  return `student:home-summary:v2:${username.toUpperCase()}`;
+  return `student:home-summary:v3:${username.toUpperCase()}`;
 }
 
 export async function invalidateStudentProfileCaches(
@@ -32,6 +32,7 @@ export async function invalidateAllStudentProfileCaches(): Promise<number> {
     "bootstrap:v1:*",
     "student:home-summary:v1:*",
     "student:home-summary:v2:*",
+    "student:home-summary:v3:*",
   ];
   let deleted = 0;
 

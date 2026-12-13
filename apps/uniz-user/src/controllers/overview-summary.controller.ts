@@ -17,6 +17,9 @@ import {
   num,
   numOrNull,
   registrationStatus,
+  buildSemesterTrend,
+  studentSemesterTrendSql,
+  type SemesterTrendRow,
   studentAttendanceSql,
   studentLatestResultsSql,
   studentLatestSgpaSql,
@@ -504,6 +507,7 @@ export const getStudentHomeSummary = async (
       sgpaSettled,
       resultsSettled,
       registrationSettled,
+      trendSettled,
       notices,
     ] = await Promise.all([
       queryRows<{ pct: number | null }>(
@@ -533,6 +537,13 @@ export const getStudentHomeSummary = async (
         subject_count: number;
       }>(studentRegistrationSql(ACADEMICS_SCHEMA), [username]).then(
         (rows) => ({ ok: true as const, row: rows[0] || null }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      queryRows<SemesterTrendRow>(
+        studentSemesterTrendSql(ACADEMICS_SCHEMA),
+        [username],
+      ).then(
+        (rows) => ({ ok: true as const, trend: buildSemesterTrend(rows) }),
         (error: unknown) => ({ ok: false as const, error }),
       ),
       queryRows<{
@@ -619,6 +630,7 @@ export const getStudentHomeSummary = async (
           detail: registration.detail,
           empty: registration.empty || !registrationSettled.ok,
         },
+        trend: trendSettled.ok ? trendSettled.trend : [],
         notifications: notices.map((row) => ({
           id: String(row.id),
           title: String(row.title || "Campus update"),
