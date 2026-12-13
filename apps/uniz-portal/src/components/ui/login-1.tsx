@@ -60,7 +60,15 @@ export default function LoginScreen({
           </p>
         </div>
         <p className="mt-auto hidden text-small text-navy-300 min-[821px]:block">
-          © 2026 uniZ · RGUKT Ongole
+          © 2026 uniZ · RGUKT Ongole ·{" "}
+          <a
+            href="https://gradelite.sreecharandesu.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-white hover:underline"
+          >
+            Powered by Gradelite
+          </a>
         </p>
       </aside>
 
