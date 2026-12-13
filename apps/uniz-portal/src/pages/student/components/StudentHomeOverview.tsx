@@ -116,16 +116,18 @@ function RingGauge({
             strokeWidth="9"
             stroke="var(--navy-700)"
           />
-          <circle
-            cx="60"
-            cy="60"
-            r={radius}
-            fill="none"
-            strokeWidth="9"
-            strokeLinecap="round"
-            stroke={low ? "var(--warning)" : "var(--white)"}
-            strokeDasharray={`${circumference * ratio} ${circumference}`}
-          />
+          {ratio > 0 ? (
+            <circle
+              cx="60"
+              cy="60"
+              r={radius}
+              fill="none"
+              strokeWidth="9"
+              strokeLinecap="round"
+              stroke={low ? "var(--warning)" : "var(--white)"}
+              strokeDasharray={`${circumference * ratio} ${circumference}`}
+            />
+          ) : null}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="font-sans text-[clamp(1.25rem,5vw,1.75rem)] font-semibold leading-none tabular-nums text-white">
@@ -433,16 +435,16 @@ export default function StudentHomeOverview() {
           <li key={to} className="min-w-0">
             <Link
               to={to}
-              className="group flex min-h-[72px] items-center gap-3 rounded-lg border border-border bg-tile p-3 transition-colors hover:border-border-strong hover:bg-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="group flex min-h-[72px] flex-col items-start gap-2 min-[480px]:flex-row min-[480px]:items-center min-[480px]:gap-3 rounded-lg border border-border bg-tile p-3 transition-colors hover:border-border-strong hover:bg-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-selected text-accent">
                 <Icon size={20} strokeWidth={1.75} aria-hidden />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-dense font-semibold text-head">
+                <span className="block break-words text-dense font-semibold text-head">
                   {label}
                 </span>
-                <span className="block truncate text-small text-text-3">
+                <span className="block text-small leading-snug text-text-3">
                   {hint}
                 </span>
               </span>
