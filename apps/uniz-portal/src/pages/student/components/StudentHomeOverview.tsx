@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { STUDENT_HOME_SUMMARY } from "../../../api/endpoints";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/Skeleton";
