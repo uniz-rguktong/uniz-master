@@ -9,24 +9,20 @@ import {
   isCacheStale,
 } from "../../utils/academicCache";
 
-import { Download } from "lucide-react";
+import { AlertTriangle, Download } from "lucide-react";
 import { GET_GRADES, DOWNLOAD_GRADES } from "../../api/endpoints";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Table, type TableColumn } from "@/components/ui/table";
-import { portalLabelClass, portalSelectClass } from "@/lib/portal-ui";
-
-// Helper function to truncate long text
+import { StatTile } from "@/components/ui/tile";
+import { portalSectionTitleClass } from "@/lib/portal-ui";
+import { SemesterSelect } from "@/components/academics/SemesterSelect";
 
 export default function GradeHub() {
   const user = useRecoilValue(student);
   const authLoading = useRecoilValue(studentAuthLoading);
-  // Hardcoded options as per requirements
-  const years = ["E1", "E2", "E3", "E4"];
-  const semesterOptions = ["Sem 1", "Sem 2"];
-
   const [selectedYear, setSelectedYear] = useState(user?.year || "E1");
   const [selectedSemester, setSelectedSemester] = useState("Sem 1");
 
@@ -213,6 +209,10 @@ export default function GradeHub() {
       }
     } catch (err: any) {
       console.error("Fetch grades error:", err);
+      if (!silent) {
+        setError("Results could not be loaded. Check your connection and try again.");
+        setGrades(null);
+      }
     } finally {
       isFetchingRef.current = false;
       if (!silent) setIsLoading(false);
@@ -273,6 +273,13 @@ export default function GradeHub() {
       cell: (row) => Number(row.credits).toFixed(1),
     },
     {
+      id: "points",
+      header: "Points",
+      numeric: true,
+      cell: (row) =>
+        Number.isFinite(Number(row.points)) ? Number(row.points) : "—",
+    },
+    {
       id: "grade",
       header: "Grade",
       numeric: true,
@@ -319,6 +326,12 @@ export default function GradeHub() {
     );
   };
 
+  const semesterCredits = (grades?.regular || []).reduce(
+    (sum: number, item: any) => sum + (Number(item.credits) || 0),
+    0,
+  );
+  const semesterNumber: 1 | 2 = selectedSemester === "Sem 2" ? 2 : 1;
+
   const subjectCount = grades?.calculation_details
     ? new Set(grades.calculation_details.map((grade: any) => grade.subject))
         .size
@@ -330,47 +343,19 @@ export default function GradeHub() {
       <PageHeader title="Results" meta="Semester grades, SGPA, and CGPA." />
 
       <section className="border-y border-border py-5">
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-          <div>
-            <label className={portalLabelClass} htmlFor="results-year">
-              Academic year
-            </label>
-            <select
-              id="results-year"
-              value={selectedYear}
-              onChange={(event) => {
-                setSelectedYear(event.target.value);
-                setResultsFetched(false);
-              }}
-              className={portalSelectClass}
-            >
-              {years.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={portalLabelClass} htmlFor="results-semester">
-              Semester
-            </label>
-            <select
-              id="results-semester"
-              value={selectedSemester}
-              onChange={(event) => {
-                setSelectedSemester(event.target.value);
-                setResultsFetched(false);
-              }}
-              className={portalSelectClass}
-            >
-              {semesterOptions.map((semester) => (
-                <option key={semester} value={semester}>
-                  {semester}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <SemesterSelect
+            id="results-semester"
+            year={selectedYear}
+            semester={semesterNumber}
+            currentYear={userYear}
+            onChange={(year, semester) => {
+              setSelectedYear(year);
+              setSelectedSemester(semester === 2 ? "Sem 2" : "Sem 1");
+              setResultsFetched(false);
+              setError("");
+            }}
+          />
           <Button
             variant={userUsername ? "primary" : "outline"}
             onClick={() => handleFetchResults()}
@@ -385,14 +370,17 @@ export default function GradeHub() {
 
       {isLoading && !grades ? (
         <div className="space-y-3" aria-hidden>
-          <Skeleton className="h-[196px] w-full rounded-xl" />
-          <Skeleton className="h-12 w-full" />
+          <div className="grid gap-4 sm:grid-cols-2 min-[821px]:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <Skeleton key={index} className="h-[148px] w-full rounded-lg" />
+            ))}
+          </div>
           {Array.from({ length: 5 }).map((_, index) => (
             <Skeleton key={index} className="h-14 w-full" />
           ))}
         </div>
       ) : error ? (
-        <EmptyState title="Results unavailable" body={error} />
+        <EmptyState tone="error" title="Results unavailable" body={error} />
       ) : !userUsername && !resultsFetched ? (
         <EmptyState
           title="Sign in to view results"
@@ -401,7 +389,7 @@ export default function GradeHub() {
       ) : !resultsFetched || !grades ? (
         <EmptyState
           title="Choose a semester"
-          body='Select an academic year and semester above, then click "Get results" to see your grades.'
+          body="Pick a semester above, then get results."
         />
       ) : !grades.calculation_details ||
         grades.calculation_details.length === 0 ? (
@@ -410,41 +398,37 @@ export default function GradeHub() {
           body="Records for this semester are not finalized yet. Check back later or contact your department."
         />
       ) : (
-        <div ref={resultsRef} className="space-y-8">
-          <header className="space-y-2 text-center">
-            <h2 className="font-sans text-[30px] font-semibold leading-9 tracking-[-0.03em] text-head sm:text-[36px] sm:leading-10">
-              {grades.year} {grades.semester} results
+        <div ref={resultsRef} className="space-y-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className={portalSectionTitleClass}>
+              {grades.year} · Semester {grades.semester === "Sem 2" ? 2 : 1}
             </h2>
             <p className="text-dense text-text-2">
               {subjectCount} {subjectCount === 1 ? "subject" : "subjects"}
             </p>
-          </header>
+          </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 border-y border-navy-800 bg-navy-900 px-5 py-3 text-white">
-            <span className="text-dense text-navy-300">
-              SGPA{" "}
-              <strong className="ml-1 text-[18px] font-semibold text-white tabular-nums">
-                {formatGpa(grades.gpa)}
-              </strong>
-            </span>
-            <span className="text-dense text-navy-300">
-              CGPA{" "}
-              <strong className="ml-1 text-[18px] font-semibold text-white tabular-nums">
-                {formatGpa(grades.cgpa)}
-              </strong>
-            </span>
-            <span className="text-dense text-navy-300">
-              Backlogs{" "}
-              <strong className="ml-1 text-[18px] font-semibold text-white tabular-nums">
-                {activeBacklogs}
-              </strong>
-            </span>
+          <div className="grid gap-4 sm:grid-cols-2 min-[821px]:grid-cols-4">
+            <StatTile label="SGPA" value={formatGpa(grades.gpa)} line="This semester" />
+            <StatTile label="CGPA" value={formatGpa(grades.cgpa)} line="All semesters so far" />
+            <StatTile
+              label="Credits"
+              value={Number.isInteger(semesterCredits) ? semesterCredits : semesterCredits.toFixed(1)}
+              line="Regular subjects this semester"
+            />
+            <StatTile
+              label="Backlogs"
+              value={activeBacklogs}
+              line={activeBacklogs > 0 ? "Clear these in remedial exams" : "None pending"}
+              status={activeBacklogs > 0 ? "warning" : undefined}
+              icon={activeBacklogs > 0 ? AlertTriangle : undefined}
+            />
           </div>
 
           {grades.regular?.length > 0 ? (
             <section className="overflow-hidden border border-navy-100 bg-surface">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-4 py-3 sm:px-5">
-                <h3 className="text-[18px] font-semibold text-head">
+                <h3 className={portalSectionTitleClass}>
                   Regular results
                 </h3>
                 <Button
@@ -468,7 +452,7 @@ export default function GradeHub() {
           {grades.remedial?.length > 0 ? (
             <section className="overflow-hidden border border-navy-100 bg-surface">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-4 py-3 sm:px-5">
-                <h3 className="text-[18px] font-semibold text-head">
+                <h3 className={portalSectionTitleClass}>
                   Remedial results
                 </h3>
                 <Button
