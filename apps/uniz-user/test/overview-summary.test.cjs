@@ -50,7 +50,7 @@ test("registration status covers the home states", () => {
   );
   assert.equal(
     registrationStatus({ semesterName: "AY 2026-27 SEM-2", semesterStatus: "APPROVED", subjectCount: 0 }).label,
-    "Pending",
+    "Awaiting registration",
   );
 });
 
