@@ -1,10 +1,18 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, AlertTriangle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Bell,
+  CalendarCheck,
+  Check,
+  ClipboardCheck,
+  GraduationCap,
+  LifeBuoy,
+} from "lucide-react";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/utils";
 import { STUDENT_HOME_SUMMARY } from "../../../api/endpoints";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/Button";
-import { Panel } from "@/components/ui/panel";
 import {
   InlineRetry,
   ListSkeleton,
@@ -54,6 +62,120 @@ type HomeSummary = {
 
 const SemesterTrendCharts = lazy(() => import("./SemesterTrendCharts"));
 
+const MIN_ATTENDANCE = 75;
+
+/** RGUKT letter grade for a 10-point grade value. */
+function gradeLetter(grade: number) {
+  if (grade >= 10) return "Ex";
+  if (grade >= 9) return "A";
+  if (grade >= 8) return "B";
+  if (grade >= 7) return "C";
+  if (grade >= 6) return "D";
+  if (grade >= 5) return "E";
+  return "F";
+}
+
+function gradeTone(grade: number) {
+  if (grade >= 9) return "var(--success)";
+  if (grade >= 7) return "var(--navy-600)";
+  if (grade >= 5) return "var(--warning)";
+  return "var(--error)";
+}
+
+function RingGauge({
+  value,
+  max,
+  display,
+  label,
+  note,
+  low = false,
+}: {
+  value: number | null;
+  max: number;
+  display: string;
+  label: string;
+  note?: string;
+  low?: boolean;
+}) {
+  const radius = 52;
+  const circumference = 2 * Math.PI * radius;
+  const ratio = value === null ? 0 : Math.max(0, Math.min(1, value / max));
+  return (
+    <div className="flex min-w-0 flex-col items-center text-center">
+      <div className="relative aspect-square w-full max-w-[150px]">
+        <svg
+          viewBox="0 0 120 120"
+          className="h-full w-full -rotate-90"
+          aria-hidden
+        >
+          <circle
+            cx="60"
+            cy="60"
+            r={radius}
+            fill="none"
+            strokeWidth="9"
+            stroke="var(--navy-700)"
+          />
+          <circle
+            cx="60"
+            cy="60"
+            r={radius}
+            fill="none"
+            strokeWidth="9"
+            strokeLinecap="round"
+            stroke={low ? "var(--warning)" : "var(--white)"}
+            strokeDasharray={`${circumference * ratio} ${circumference}`}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-sans text-[clamp(1.25rem,5vw,1.75rem)] font-semibold leading-none tabular-nums text-white">
+            {display}
+          </span>
+        </div>
+      </div>
+      <p className="mt-2 text-dense font-medium text-white">{label}</p>
+      {note ? (
+        <p className={cn("text-small", low ? "text-white" : "text-navy-300")}>
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const quickActions = [
+  {
+    to: "/student/attendance",
+    label: "Attendance",
+    hint: "Subject-wise",
+    icon: CalendarCheck,
+  },
+  {
+    to: "/student/gradehub",
+    label: "Results",
+    hint: "Grades, SGPA",
+    icon: GraduationCap,
+  },
+  {
+    to: "/student/registration",
+    label: "Registration",
+    hint: "Subjects",
+    icon: ClipboardCheck,
+  },
+  {
+    to: "/student/notifications",
+    label: "Notices",
+    hint: "Campus news",
+    icon: Bell,
+  },
+  {
+    to: "/student/help",
+    label: "Help",
+    hint: "Guides",
+    icon: LifeBuoy,
+  },
+];
+
 function formatWhen(iso?: string) {
   if (!iso) return "";
   const date = new Date(iso);
@@ -63,7 +185,9 @@ function formatWhen(iso?: string) {
 
 export default function StudentHomeOverview() {
   const [data, setData] = useState<HomeSummary | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const dataRef = useRef<HomeSummary | null>(null);
@@ -72,7 +196,10 @@ export default function StudentHomeOverview() {
   statusRef.current = status;
 
   useEffect(() => {
-    const token = (localStorage.getItem("student_token") || "").replace(/"/g, "");
+    const token = (localStorage.getItem("student_token") || "").replace(
+      /"/g,
+      "",
+    );
     if (!token) {
       setStatus("error");
       setRetrying(false);
@@ -81,7 +208,8 @@ export default function StudentHomeOverview() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     let live = true;
-    const keepVisible = dataRef.current != null || statusRef.current === "error";
+    const keepVisible =
+      dataRef.current != null || statusRef.current === "error";
     if (!keepVisible) setStatus("loading");
     fetch(STUDENT_HOME_SUMMARY, {
       headers: { Authorization: `Bearer ${token}` },
@@ -118,26 +246,21 @@ export default function StudentHomeOverview() {
   if (status === "loading") {
     return (
       <OverviewBusy>
-        <StatGrid>
+        <Skeleton className="h-[260px] w-full rounded-xl min-[821px]:h-[240px]" />
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(136px,1fr))] gap-3 min-[821px]:gap-4">
           {Array.from({ length: 4 }).map((_, index) => (
             <StatSkeleton key={index} />
           ))}
-        </StatGrid>
+        </div>
         <div className="grid grid-cols-1 gap-6 min-[821px]:grid-cols-2">
           <ListSkeleton rows={4} />
           <ListSkeleton rows={4} />
         </div>
-        <div className="grid grid-cols-1 gap-6 min-[821px]:hidden">
-          <ListSkeleton rows={1} panel />
-          <ListSkeleton rows={5} />
-          <ListSkeleton rows={3} />
-        </div>
-        <div className="hidden min-[821px]:grid min-[821px]:grid-cols-12 min-[821px]:items-start min-[821px]:gap-6">
-          <div className="col-span-7">
+        <div className="grid grid-cols-1 gap-6 min-[1100px]:grid-cols-12">
+          <div className="min-[1100px]:col-span-7">
             <ListSkeleton rows={5} />
           </div>
-          <div className="col-span-5 space-y-6">
-            <ListSkeleton rows={1} panel />
+          <div className="min-[1100px]:col-span-5">
             <ListSkeleton rows={3} />
           </div>
         </div>
@@ -156,70 +279,194 @@ export default function StudentHomeOverview() {
     );
   }
 
-  const attendancePartial = data.partial.attendance;
-  const attendanceLow = !attendancePartial && data.attendancePct !== null && data.attendancePct < 75;
-  const attendanceValue = attendancePartial || data.attendancePct === null
-    ? "—"
-    : `${data.attendancePct.toFixed(1)}%`;
-  const attendanceLine = attendancePartial
-    ? "Couldn't load"
-    : data.attendancePct === null
-      ? "None uploaded yet"
-      : attendanceLow
-        ? "Below 75%"
-        : "Recorded classes";
-
-  const graded = (data.trend ?? []).filter((point) => point.sgpa !== null);
+  const trend = data.trend ?? [];
+  const graded = trend.filter((point) => point.sgpa !== null);
+  const lastGraded = graded[graded.length - 1];
+  const prevGraded = graded[graded.length - 2];
   const sgpaDelta =
-    graded.length >= 2
-      ? (graded[graded.length - 1].sgpa as number) - (graded[graded.length - 2].sgpa as number)
+    lastGraded && prevGraded
+      ? (lastGraded.sgpa as number) - (prevGraded.sgpa as number)
       : null;
-  const sgpaLine =
-    sgpaDelta === null || Math.abs(sgpaDelta) < 0.005
-      ? data.latestSemester || "Latest semester"
-      : `${sgpaDelta > 0 ? "▲" : "▼"} ${Math.abs(sgpaDelta).toFixed(2)} vs last sem`;
-
-  const resultsSub = [
-    data.latestSemester,
-    data.latestSgpa !== null && data.latestSgpa !== undefined
-      ? `SGPA ${Number(data.latestSgpa).toFixed(2)}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const registration = () => (
-    <Panel className="min-[640px]:p-6">
-      <SectionHead title="Registration" />
-      {data.partial.registration ? (
-        <InlineRetry bare title="Registration didn't load" onRetry={retry} busy={retrying} />
-      ) : data.registration.empty ? (
-        <p className="text-body text-text-2">{data.registration.detail}</p>
-      ) : (
-        <div>
-          <Badge
-            tone={data.registration.registered ? "success" : "warning"}
-            icon={data.registration.registered ? Check : AlertTriangle}
-            className="h-7"
-          >
-            {data.registration.registered
-              ? "Registered"
-              : data.registration.label}
-          </Badge>
-          <p className="mt-2 text-body text-text-2">{data.registration.detail}</p>
-          <Button variant="outline" asChild className="mt-4 w-full min-[640px]:w-auto">
-            <Link to="/student/registration">View registration</Link>
-          </Button>
-        </div>
-      )}
-    </Panel>
+  const best = graded.reduce<(typeof graded)[number] | null>(
+    (top, point) =>
+      !top || (point.sgpa as number) > (top.sgpa as number) ? point : top,
+    null,
   );
 
-  const results = () => (
+  const attendancePartial = data.partial.attendance;
+  const attendancePct = attendancePartial ? null : data.attendancePct;
+  const attendanceLow =
+    attendancePct !== null && attendancePct < MIN_ATTENDANCE;
+  const cgpa =
+    data.cgpa === null || data.cgpa === undefined ? null : Number(data.cgpa);
+
+  const reg = data.registration;
+  const regTone = reg.registered
+    ? "success"
+    : reg.empty
+      ? "neutral"
+      : "warning";
+  const regPill =
+    regTone === "success" ? "bg-white/15 text-white" : "bg-white/10 text-white";
+
+  const hero = (
+    <section className="overflow-hidden rounded-xl bg-navy-900 text-white">
+      <div className="grid gap-6 p-5 min-[640px]:p-7 min-[821px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] min-[821px]:items-center min-[821px]:gap-10 min-[821px]:p-9">
+        <div className="min-w-0">
+          <p className="text-small font-medium uppercase tracking-[0.08em] text-navy-300">
+            Current semester
+          </p>
+          <h2 className="mt-2 break-words font-serif text-[clamp(1.5rem,4.2vw,2.25rem)] font-normal leading-[1.15] tracking-[-0.01em]">
+            {data.partial.registration
+              ? "Semester unavailable"
+              : reg.semesterName || "No semester open"}
+          </h2>
+          {data.partial.registration ? (
+            <button
+              type="button"
+              onClick={retry}
+              disabled={retrying}
+              className="mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-dense font-semibold text-navy-900 hover:bg-navy-100 disabled:opacity-60"
+            >
+              {retrying ? "Trying again…" : "Try again"}
+            </button>
+          ) : (
+            <>
+              <span
+                className={cn(
+                  "mt-3 inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 text-small font-medium",
+                  regPill,
+                )}
+              >
+                {regTone === "success" ? (
+                  <Check size={14} strokeWidth={2} aria-hidden />
+                ) : (
+                  <AlertTriangle size={14} strokeWidth={1.75} aria-hidden />
+                )}
+                {reg.registered ? "Registered" : reg.label}
+              </span>
+              <p className="mt-3 max-w-[46ch] text-body text-navy-300">
+                {reg.detail}
+              </p>
+              <Link
+                to="/student/registration"
+                className="mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-5 text-dense font-semibold text-navy-900 transition-colors hover:bg-navy-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                View registration
+                <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden />
+              </Link>
+            </>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-4 min-[821px]:gap-6">
+          <RingGauge
+            value={cgpa}
+            max={10}
+            display={cgpa === null ? "—" : cgpa.toFixed(2)}
+            label="CGPA"
+            note={cgpa === null ? "After results" : "out of 10"}
+          />
+          <RingGauge
+            value={attendancePct}
+            max={100}
+            display={
+              attendancePct === null ? "—" : `${attendancePct.toFixed(1)}%`
+            }
+            label="Attendance"
+            note={
+              attendancePartial
+                ? "Couldn't load"
+                : attendancePct === null
+                  ? "None uploaded yet"
+                  : attendanceLow
+                    ? `Below ${MIN_ATTENDANCE}%`
+                    : `${MIN_ATTENDANCE}% minimum`
+            }
+            low={attendanceLow}
+          />
+        </div>
+      </div>
+    </section>
+  );
+
+  const kpis = (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(136px,1fr))] gap-3 min-[821px]:gap-4">
+      <OverviewStat
+        label="Latest SGPA"
+        value={
+          data.latestSgpa === null || data.latestSgpa === undefined
+            ? "—"
+            : Number(data.latestSgpa).toFixed(2)
+        }
+        line={
+          data.latestSgpa === null || data.latestSgpa === undefined
+            ? "After results"
+            : sgpaDelta === null || Math.abs(sgpaDelta) < 0.005
+              ? data.latestSemester || "Latest semester"
+              : `${sgpaDelta > 0 ? "▲" : "▼"} ${Math.abs(sgpaDelta).toFixed(2)} vs last sem`
+        }
+        status={sgpaDelta !== null && sgpaDelta > 0.005 ? "success" : undefined}
+      />
+      <OverviewStat
+        label="Best semester"
+        value={best ? (best.sgpa as number).toFixed(2) : "—"}
+        line={best ? best.label : "After results"}
+      />
+      <OverviewStat
+        label="Semesters graded"
+        value={String(graded.length)}
+        line={graded.length === 1 ? "1 semester" : "Completed so far"}
+      />
+      <OverviewStat
+        label="Backlogs"
+        value={String(data.backlogs ?? 0)}
+        line={data.backlogs > 0 ? "Clear before next sem" : "None"}
+        status={data.backlogs > 0 ? "warning" : "success"}
+      />
+    </div>
+  );
+
+  const actions = (
+    <nav aria-label="Quick links">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+        {quickActions.map(({ to, label, hint, icon: Icon }) => (
+          <li key={to} className="min-w-0">
+            <Link
+              to={to}
+              className="group flex min-h-[72px] items-center gap-3 rounded-lg border border-border bg-tile p-3 transition-colors hover:border-border-strong hover:bg-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-selected text-accent">
+                <Icon size={20} strokeWidth={1.75} aria-hidden />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-dense font-semibold text-head">
+                  {label}
+                </span>
+                <span className="block truncate text-small text-text-3">
+                  {hint}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+
+  const results = (
     <section className={overviewCardClass}>
       <SectionHead
         title="Latest results"
-        sub={resultsSub || undefined}
+        sub={
+          [
+            data.latestSemester,
+            data.latestSgpa !== null && data.latestSgpa !== undefined
+              ? `SGPA ${Number(data.latestSgpa).toFixed(2)}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        }
         action={
           data.latestResults.length > 0 ? (
             <OverviewLink to="/student/gradehub">All results</OverviewLink>
@@ -235,44 +482,75 @@ export default function StudentHomeOverview() {
         </div>
       ) : data.latestResults.length === 0 ? (
         <p className="text-body text-text-2">
-          No results published yet. They appear here once the exam cell publishes them.
+          No results published yet. They appear here once the exam cell
+          publishes them.
         </p>
       ) : (
         <ul className="divide-y divide-border">
-          {data.latestResults.map((row, index) => (
-            <li key={`${row.subject}-${index}`} className="flex items-start justify-between gap-3 py-3 first:pt-1">
-              <span className="min-w-0 break-words text-body text-head">{row.subject}</span>
-              <span className="shrink-0 font-semibold tabular-nums text-head">
-                {Number(row.grade).toFixed(1)}
-              </span>
-            </li>
-          ))}
+          {data.latestResults.map((row, index) => {
+            const grade = Number(row.grade);
+            const tone = gradeTone(grade);
+            return (
+              <li
+                key={`${row.subject}-${index}`}
+                className="flex items-center justify-between gap-3 py-3 first:pt-1"
+              >
+                <span className="min-w-0 break-words text-body text-head">
+                  {row.subject}
+                </span>
+                <span
+                  className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-small font-semibold tabular-nums"
+                  style={{
+                    color: tone,
+                    backgroundColor: `color-mix(in srgb, ${tone} 10%, var(--surface))`,
+                  }}
+                >
+                  {gradeLetter(grade)}
+                  <span className="font-normal opacity-80">
+                    {grade.toFixed(1)}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
   );
 
-  const notices = () => (
+  const notices = (
     <section className={overviewCardClass}>
       <SectionHead
         title="Notices"
-        action={<OverviewLink to="/student/notifications">All notices</OverviewLink>}
+        action={
+          <OverviewLink to="/student/notifications">All notices</OverviewLink>
+        }
       />
       {data.notifications.length === 0 ? (
         <p className="text-body text-text-2">No campus notices right now.</p>
       ) : (
         <ul className="divide-y divide-border">
-          {data.notifications.slice(0, 3).map((notice) => (
-            <li key={notice.id} className="py-3 first:pt-1">
-              <p className="text-body font-medium text-head [overflow-wrap:anywhere]">{notice.title}</p>
-              {notice.content ? (
-                <p className="mt-0.5 line-clamp-2 text-dense text-text-2 [overflow-wrap:anywhere]">
-                  {notice.content}
+          {data.notifications.slice(0, 4).map((notice) => (
+            <li key={notice.id} className="flex gap-3 py-3 first:pt-1">
+              <span
+                className="mt-2 h-2 w-2 shrink-0 rounded-full bg-accent"
+                aria-hidden
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-body font-medium text-head [overflow-wrap:anywhere]">
+                  {notice.title}
                 </p>
-              ) : null}
-              {notice.createdAt ? (
-                <p className="mt-1 text-small text-text-3">{formatWhen(notice.createdAt)}</p>
-              ) : null}
+                {notice.content ? (
+                  <p className="mt-0.5 line-clamp-2 text-dense text-text-2 [overflow-wrap:anywhere]">
+                    {notice.content}
+                  </p>
+                ) : null}
+                {notice.createdAt ? (
+                  <p className="mt-1 text-small text-text-3">
+                    {formatWhen(notice.createdAt)}
+                  </p>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>
@@ -282,39 +560,9 @@ export default function StudentHomeOverview() {
 
   return (
     <div className="min-w-0 space-y-6 min-[821px]:space-y-8">
-      <StatGrid>
-        <OverviewStat
-          label="Attendance"
-          value={attendanceValue}
-          line={attendanceLine}
-          status={attendanceLow ? "warning" : undefined}
-        />
-        <OverviewStat
-          label="CGPA"
-          value={data.cgpa === null || data.cgpa === undefined ? "—" : Number(data.cgpa).toFixed(2)}
-          line={data.cgpa === null || data.cgpa === undefined ? "After results" : "All semesters"}
-        />
-        <OverviewStat
-          label="Latest SGPA"
-          value={
-            data.latestSgpa === null || data.latestSgpa === undefined
-              ? "—"
-              : Number(data.latestSgpa).toFixed(2)
-          }
-          line={
-            data.latestSgpa === null || data.latestSgpa === undefined
-              ? "After results"
-              : sgpaLine
-          }
-        />
-        <OverviewStat
-          label="Backlogs"
-          value={String(data.backlogs ?? 0)}
-          line={data.backlogs > 0 ? "Clear before next sem" : "None"}
-          status={data.backlogs > 0 ? "warning" : "success"}
-        />
-      </StatGrid>
-      {(data.trend ?? []).length > 0 ? (
+      {hero}
+      {kpis}
+      {trend.length > 0 ? (
         <Suspense
           fallback={
             <div className="grid grid-cols-1 gap-6 min-[821px]:grid-cols-2">
@@ -323,20 +571,13 @@ export default function StudentHomeOverview() {
             </div>
           }
         >
-          <SemesterTrendCharts trend={data.trend ?? []} />
+          <SemesterTrendCharts trend={trend} />
         </Suspense>
       ) : null}
-      <div className="grid grid-cols-1 gap-6 min-[821px]:hidden">
-        {registration()}
-        {results()}
-        {notices()}
-      </div>
-      <div className="hidden min-[821px]:grid min-[821px]:grid-cols-12 min-[821px]:items-start min-[821px]:gap-6">
-        <div className="col-span-7 min-w-0">{results()}</div>
-        <div className="col-span-5 min-w-0 space-y-6">
-          {registration()}
-          {notices()}
-        </div>
+      {actions}
+      <div className="grid grid-cols-1 items-start gap-6 min-[1100px]:grid-cols-12">
+        <div className="min-w-0 min-[1100px]:col-span-7">{results}</div>
+        <div className="min-w-0 min-[1100px]:col-span-5">{notices}</div>
       </div>
     </div>
   );
