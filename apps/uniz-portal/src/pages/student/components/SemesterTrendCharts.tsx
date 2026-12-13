@@ -161,8 +161,10 @@ function ChartCard({
 
 export default function SemesterTrendCharts({
   trend,
+  compact = false,
 }: {
   trend: TrendPoint[];
+  compact?: boolean;
 }) {
   const graded = trend.filter((p) => p.sgpa !== null);
   const attended = trend.filter((p) => p.attendancePct !== null);
@@ -189,7 +191,12 @@ export default function SemesterTrendCharts({
     .join(", ");
 
   return (
-    <div className="grid grid-cols-1 gap-6 min-[821px]:grid-cols-2">
+    <div
+      className={cn(
+        "grid grid-cols-1 gap-6",
+        !compact && "min-[821px]:grid-cols-2",
+      )}
+    >
       <ChartCard
         title="Grades by semester"
         sub="SGPA per semester with your running CGPA"
