@@ -48,6 +48,10 @@ test("registration status covers the home states", () => {
     registrationStatus({ semesterName: "E4-S1", semesterStatus: "REGISTRATION_CLOSED", subjectCount: 0 }).label,
     "Closed",
   );
+  assert.equal(
+    registrationStatus({ semesterName: "AY 2026-27 SEM-2", semesterStatus: "APPROVED", subjectCount: 0 }).label,
+    "Pending",
+  );
 });
 
 test("overview SQL aggregates in the database", () => {

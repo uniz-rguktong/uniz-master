@@ -2155,9 +2155,24 @@ export const getCurrentSubjects = async (
       return res.json({ semester: null, subjects: [] });
     }
 
-    // 2. Fetch the latest two semester records so students can see the
-    // previous semester alongside the running semester.
-    const visibleSemesters = sortedSemesters.slice(0, 2);
+    // 2. Show every semester the student has registered for, plus the
+    // current/upcoming semester so "Yet to come" stays visible.
+    const studentSemesters = await prisma.registration.findMany({
+      where: {
+        studentId: { equals: requestedId, mode: "insensitive" },
+        status: "REGISTERED",
+      },
+      distinct: ["semesterId"],
+      select: { semesterId: true },
+    });
+    const registeredSemesterIds = new Set(
+      studentSemesters.map((registration) => registration.semesterId),
+    );
+    const visibleSemesters = sortedSemesters.filter(
+      (semester) =>
+        semester.id === activeSem.id ||
+        registeredSemesterIds.has(semester.id),
+    );
     const visibleSemesterIds = visibleSemesters.map((semester) => semester.id);
     const registrations = await prisma.registration.findMany({
       where: {

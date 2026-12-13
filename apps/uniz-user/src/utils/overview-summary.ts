@@ -354,10 +354,18 @@ export function registrationStatus(input: RegistrationInput): {
       empty: false,
     };
   }
-  if (status === "REGISTRATION_CLOSED" || status === "APPROVED") {
+  if (status === "REGISTRATION_CLOSED") {
     return {
       label: "Closed",
       detail: `${input.semesterName} registration is closed.`,
+      registered: false,
+      empty: false,
+    };
+  }
+  if (status === "APPROVED") {
+    return {
+      label: "Pending",
+      detail: `${input.semesterName} is not open yet.`,
       registered: false,
       empty: false,
     };
