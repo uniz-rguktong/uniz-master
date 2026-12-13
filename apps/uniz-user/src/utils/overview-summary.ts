@@ -364,15 +364,15 @@ export function registrationStatus(input: RegistrationInput): {
   }
   if (status === "APPROVED") {
     return {
-      label: "Pending",
-      detail: `${input.semesterName} is not open yet.`,
+      label: "Awaiting registration",
+      detail: `Awaiting registration for ${input.semesterName}.`,
       registered: false,
       empty: false,
     };
   }
   return {
-    label: "Pending",
-    detail: `${input.semesterName} is not open yet.`,
+    label: "Awaiting registration",
+    detail: `Awaiting registration for ${input.semesterName}.`,
     registered: false,
     empty: false,
   };
