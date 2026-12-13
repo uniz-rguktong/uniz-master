@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StatTile } from "@/components/ui/tile";
+import { MeterBar, RecordList, RecordRow } from "@/components/ui/record-list";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { portalSectionTitleClass } from "@/lib/portal-ui";
 import { SemesterSelect } from "@/components/academics/SemesterSelect";
@@ -332,8 +333,9 @@ export default function Attendance() {
         />
       ) : (
         <div ref={resultsRef} className="space-y-6">
-          <div className="grid gap-4 min-[821px]:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 min-[821px]:grid-cols-3 min-[821px]:gap-4">
             <StatTile
+              className="col-span-2 min-[821px]:col-span-1"
               label="Overall"
               value={
                 totals.percent != null ? `${totals.percent.toFixed(1)}%` : "—"
@@ -385,14 +387,56 @@ export default function Attendance() {
                 Download PDF
               </Button>
             </div>
-            <Table
-              columns={columns}
-              rows={records.map((record, index) => ({
-                ...record,
-                id: `${subjectName(record)}-${index}`,
-              }))}
-              getRowId={(row) => row.id}
-            />
+            <RecordList>
+              {records.map((record, index) => {
+                const value = percentValue(record);
+                const low = isBelowTarget(value);
+                const gap = classesToTarget(record);
+                const hint =
+                  gap.kind === "none"
+                    ? "No classes yet"
+                    : gap.kind === "attend"
+                      ? `Attend next ${gap.count} ${gap.count === 1 ? "class" : "classes"}`
+                      : gap.count > 0
+                        ? `Can miss ${gap.count} ${gap.count === 1 ? "class" : "classes"}`
+                        : "At the line, attend the next one";
+                return (
+                  <RecordRow
+                    key={`${subjectName(record)}-${index}`}
+                    title={subjectName(record)}
+                    sub={`${record.attendedClasses} of ${record.totalClasses} attended`}
+                    value={
+                      Number.isFinite(value) ? `${value.toFixed(1)}%` : "—"
+                    }
+                    tone={low ? "warning" : undefined}
+                    footer={
+                      <div className="space-y-1.5">
+                        <MeterBar percent={value} />
+                        <p
+                          className={
+                            low
+                              ? "text-small text-warning"
+                              : "text-small text-text-3"
+                          }
+                        >
+                          {hint}
+                        </p>
+                      </div>
+                    }
+                  />
+                );
+              })}
+            </RecordList>
+            <div className="hidden sm:block">
+              <Table
+                columns={columns}
+                rows={records.map((record, index) => ({
+                  ...record,
+                  id: `${subjectName(record)}-${index}`,
+                }))}
+                getRowId={(row) => row.id}
+              />
+            </div>
           </section>
         </div>
       )}
