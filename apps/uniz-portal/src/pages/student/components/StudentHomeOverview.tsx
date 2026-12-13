@@ -178,7 +178,9 @@ export default function StudentHomeOverview() {
             icon={data.registration.registered ? Check : AlertTriangle}
             className="h-7"
           >
-            {data.registration.registered ? "Registered" : "Not registered"}
+            {data.registration.registered
+              ? "Registered"
+              : data.registration.label}
           </Badge>
           <p className="mt-2 text-body text-text-2">{data.registration.detail}</p>
           <Button variant="outline" asChild className="mt-4 w-full min-[640px]:w-auto">
