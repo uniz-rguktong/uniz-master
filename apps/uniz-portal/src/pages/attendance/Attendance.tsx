@@ -48,10 +48,12 @@ function percentValue(record: AttendanceRecord) {
   return parseFloat(String(record.percentage ?? ""));
 }
 
+const CURRENT_ACADEMIC_YEAR = "AY-2026-27";
+
 export default function Attendance() {
   const user = useRecoilValue(student);
   const authLoading = useRecoilValue(studentAuthLoading);
-  const [selectedYear, setSelectedYear] = useState("E1");
+  const [selectedYear, setSelectedYear] = useState(CURRENT_ACADEMIC_YEAR);
   const [selectedSemester, setSelectedSemester] = useState("Sem - 1");
   const [attendanceData, setAttendanceData] =
     useState<AttendanceResponse | null>(null);
@@ -64,13 +66,6 @@ export default function Attendance() {
   const isFetchingRef = useRef(false);
   // Stable primitive deps (avoids re-triggering on every Recoil poll tick)
   const userUsername = user?.username;
-
-  // Start on the student's own year once their profile has loaded.
-  const userYear = user?.year;
-  useEffect(() => {
-    if (userYear) setSelectedYear(userYear.toUpperCase());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userUsername]);
 
   // Ref for auto-scroll to results
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -252,7 +247,8 @@ export default function Attendance() {
       clip: false,
       cell: (row) => {
         const gap = classesToTarget(row);
-        if (gap.kind === "none") return <span className="text-text-2">No classes yet</span>;
+        if (gap.kind === "none")
+          return <span className="text-text-2">No classes yet</span>;
         if (gap.kind === "attend") {
           return (
             <Badge tone="warning">
@@ -285,6 +281,7 @@ export default function Attendance() {
             year={selectedYear}
             semester={semesterNumber}
             currentYear={user?.year}
+            extraYears={[CURRENT_ACADEMIC_YEAR]}
             onChange={(year, semester) => {
               setSelectedYear(year);
               setSelectedSemester(semester === 2 ? "Sem - 2" : "Sem - 1");
@@ -338,7 +335,9 @@ export default function Attendance() {
           <div className="grid gap-4 min-[821px]:grid-cols-3">
             <StatTile
               label="Overall"
-              value={totals.percent != null ? `${totals.percent.toFixed(1)}%` : "—"}
+              value={
+                totals.percent != null ? `${totals.percent.toFixed(1)}%` : "—"
+              }
               line={overallBelow ? "Below 75%" : "At or above 75%"}
               status={overallBelow ? "warning" : undefined}
               icon={overallBelow ? AlertTriangle : undefined}
@@ -370,7 +369,10 @@ export default function Attendance() {
                 variant="outline"
                 size="compact"
                 onClick={async () => {
-                  const mappedSemester = selectedSemester.replace("Sem - ", "SEM-");
+                  const mappedSemester = selectedSemester.replace(
+                    "Sem - ",
+                    "SEM-",
+                  );
                   const semId = `${selectedYear}-${mappedSemester}`;
                   await downloadFile(
                     DOWNLOAD_ATTENDANCE(semId),

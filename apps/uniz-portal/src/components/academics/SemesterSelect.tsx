@@ -19,6 +19,7 @@ export function SemesterSelect({
   year,
   semester,
   currentYear,
+  extraYears = [],
   onChange,
   disabled,
 }: {
@@ -26,10 +27,11 @@ export function SemesterSelect({
   year: string;
   semester: 1 | 2;
   currentYear?: string | null;
+  extraYears?: string[];
   onChange: (year: string, semester: 1 | 2) => void;
   disabled?: boolean;
 }) {
-  const years = yearsUpTo(currentYear);
+  const years = Array.from(new Set([...yearsUpTo(currentYear), ...extraYears]));
   return (
     <div>
       <label className={portalLabelClass} htmlFor={id}>
@@ -37,18 +39,18 @@ export function SemesterSelect({
       </label>
       <select
         id={id}
-        value={`${year}-${semester}`}
+        value={`${year}|${semester}`}
         disabled={disabled}
         onChange={(event) => {
-          const [nextYear, nextSem] = event.target.value.split("-");
+          const [nextYear, nextSem] = event.target.value.split("|");
           onChange(nextYear, nextSem === "2" ? 2 : 1);
         }}
         className={portalSelectClass}
       >
         {years.map((y) => (
           <optgroup key={y} label={y}>
-            <option value={`${y}-1`}>{y} · Semester 1</option>
-            <option value={`${y}-2`}>{y} · Semester 2</option>
+            <option value={`${y}|1`}>{y} · Semester 1</option>
+            <option value={`${y}|2`}>{y} · Semester 2</option>
           </optgroup>
         ))}
       </select>
