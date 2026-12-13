@@ -1,20 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Check, AlertTriangle } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { STUDENT_HOME_SUMMARY } from "../../../api/endpoints";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/Button";
-import { Panel } from "@/components/ui/panel";
+import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/Skeleton";
 import {
   InlineRetry,
   ListSkeleton,
   OverviewBusy,
   OverviewLink,
-  OverviewStat,
   OverviewTextButton,
   SectionHead,
-  StatGrid,
-  StatSkeleton,
   overviewCardClass,
 } from "@/components/ui/overview";
 
@@ -25,7 +19,16 @@ type HomeSummary = {
   latestSemester: string | null;
   latestSgpa: number | null;
   latestResults: { subject: string; grade: number }[];
+  trend?: {
+    semesterId: string;
+    label: string;
+    sgpa: number | null;
+    cgpa: number | null;
+    attendancePct: number | null;
+    inProgress: boolean;
+  }[];
   registration: {
+    semesterName: string | null;
     label: string;
     detail: string;
     registered: boolean;
@@ -44,6 +47,9 @@ type HomeSummary = {
   };
 };
 
+const SemesterTrendCharts = lazy(() => import("./SemesterTrendCharts"));
+const MIN_ATTENDANCE = 75;
+
 function formatWhen(iso?: string) {
   if (!iso) return "";
   const date = new Date(iso);
@@ -51,9 +57,40 @@ function formatWhen(iso?: string) {
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 }
 
+function Metric({
+  label,
+  value,
+  note,
+  tone,
+}: {
+  label: string;
+  value: string;
+  note: string;
+  tone?: "warning";
+}) {
+  return (
+    <div className="min-w-0 bg-tile px-4 py-4 min-[821px]:px-6 min-[821px]:py-5">
+      <p className="text-dense text-text-2">{label}</p>
+      <p className="mt-1 font-sans text-[28px] font-semibold leading-9 tracking-[-0.01em] tabular-nums text-head min-[821px]:text-[32px] min-[821px]:leading-10">
+        {value}
+      </p>
+      <p
+        className={cn(
+          "mt-0.5 truncate text-small",
+          tone === "warning" ? "text-warning" : "text-text-3",
+        )}
+      >
+        {note}
+      </p>
+    </div>
+  );
+}
+
 export default function StudentHomeOverview() {
   const [data, setData] = useState<HomeSummary | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const dataRef = useRef<HomeSummary | null>(null);
@@ -62,7 +99,10 @@ export default function StudentHomeOverview() {
   statusRef.current = status;
 
   useEffect(() => {
-    const token = (localStorage.getItem("student_token") || "").replace(/"/g, "");
+    const token = (localStorage.getItem("student_token") || "").replace(
+      /"/g,
+      "",
+    );
     if (!token) {
       setStatus("error");
       setRetrying(false);
@@ -71,7 +111,8 @@ export default function StudentHomeOverview() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     let live = true;
-    const keepVisible = dataRef.current != null || statusRef.current === "error";
+    const keepVisible =
+      dataRef.current != null || statusRef.current === "error";
     if (!keepVisible) setStatus("loading");
     fetch(STUDENT_HOME_SUMMARY, {
       headers: { Authorization: `Bearer ${token}` },
@@ -108,25 +149,12 @@ export default function StudentHomeOverview() {
   if (status === "loading") {
     return (
       <OverviewBusy>
-        <StatGrid>
-          {Array.from({ length: 4 }).map((_, index) => (
-            <StatSkeleton key={index} />
-          ))}
-        </StatGrid>
-        <div className="grid grid-cols-1 gap-6 min-[821px]:hidden">
-          <ListSkeleton rows={1} panel />
-          <ListSkeleton rows={5} />
-          <ListSkeleton rows={3} />
+        <Skeleton className="h-[104px] w-full rounded-lg min-[821px]:h-[116px]" />
+        <div className="grid grid-cols-1 gap-6 min-[821px]:grid-cols-2">
+          <ListSkeleton rows={4} />
+          <ListSkeleton rows={4} />
         </div>
-        <div className="hidden min-[821px]:grid min-[821px]:grid-cols-12 min-[821px]:items-start min-[821px]:gap-6">
-          <div className="col-span-7">
-            <ListSkeleton rows={5} />
-          </div>
-          <div className="col-span-5 space-y-6">
-            <ListSkeleton rows={1} panel />
-            <ListSkeleton rows={3} />
-          </div>
-        </div>
+        <ListSkeleton rows={4} />
       </OverviewBusy>
     );
   }
@@ -142,60 +170,108 @@ export default function StudentHomeOverview() {
     );
   }
 
+  const trend = data.trend ?? [];
+  const graded = trend.filter((point) => point.sgpa !== null);
+  const sgpaDelta =
+    graded.length >= 2
+      ? (graded[graded.length - 1].sgpa as number) -
+        (graded[graded.length - 2].sgpa as number)
+      : null;
+
   const attendancePartial = data.partial.attendance;
-  const attendanceLow = !attendancePartial && data.attendancePct !== null && data.attendancePct < 75;
-  const attendanceValue = attendancePartial || data.attendancePct === null
-    ? "—"
-    : `${data.attendancePct.toFixed(1)}%`;
-  const attendanceLine = attendancePartial
-    ? "Couldn't load"
-    : data.attendancePct === null
-      ? "None uploaded yet"
-      : attendanceLow
-        ? "Below 75%"
-        : "Recorded classes";
+  const attendancePct = attendancePartial ? null : data.attendancePct;
+  const attendanceLow =
+    attendancePct !== null && attendancePct < MIN_ATTENDANCE;
+  const hasSgpa = data.latestSgpa !== null && data.latestSgpa !== undefined;
+  const reg = data.registration;
 
-  const resultsSub = [
-    data.latestSemester,
-    data.latestSgpa !== null && data.latestSgpa !== undefined
-      ? `SGPA ${Number(data.latestSgpa).toFixed(2)}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const registration = () => (
-    <Panel className="min-[640px]:p-6">
-      <SectionHead title="Registration" />
-      {data.partial.registration ? (
-        <InlineRetry bare title="Registration didn't load" onRetry={retry} busy={retrying} />
-      ) : data.registration.empty ? (
-        <p className="text-body text-text-2">{data.registration.detail}</p>
-      ) : (
-        <div>
-          <Badge
-            tone={data.registration.registered ? "success" : "warning"}
-            icon={data.registration.registered ? Check : AlertTriangle}
-            className="h-7"
-          >
-            {data.registration.registered
-              ? "Registered"
-              : data.registration.label}
-          </Badge>
-          <p className="mt-2 text-body text-text-2">{data.registration.detail}</p>
-          <Button variant="outline" asChild className="mt-4 w-full min-[640px]:w-auto">
-            <Link to="/student/registration">View registration</Link>
-          </Button>
-        </div>
-      )}
-    </Panel>
+  const metrics = (
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border min-[821px]:grid-cols-4">
+      <Metric
+        label="Attendance"
+        value={attendancePct === null ? "—" : `${attendancePct.toFixed(1)}%`}
+        note={
+          attendancePartial
+            ? "Couldn't load"
+            : attendancePct === null
+              ? "None uploaded yet"
+              : attendanceLow
+                ? `Below ${MIN_ATTENDANCE}%`
+                : "Recorded classes"
+        }
+        tone={attendanceLow ? "warning" : undefined}
+      />
+      <Metric
+        label="CGPA"
+        value={
+          data.cgpa === null || data.cgpa === undefined
+            ? "—"
+            : Number(data.cgpa).toFixed(2)
+        }
+        note={
+          data.cgpa === null || data.cgpa === undefined
+            ? "After results"
+            : "All semesters"
+        }
+      />
+      <Metric
+        label="Latest SGPA"
+        value={hasSgpa ? Number(data.latestSgpa).toFixed(2) : "—"}
+        note={
+          !hasSgpa
+            ? "After results"
+            : sgpaDelta === null || Math.abs(sgpaDelta) < 0.005
+              ? data.latestSemester || "Latest semester"
+              : `${sgpaDelta > 0 ? "+" : "−"}${Math.abs(sgpaDelta).toFixed(2)} vs last sem`
+        }
+      />
+      <Metric
+        label="Backlogs"
+        value={String(data.backlogs ?? 0)}
+        note={data.backlogs > 0 ? "Clear before next semester" : "None"}
+        tone={data.backlogs > 0 ? "warning" : undefined}
+      />
+    </div>
   );
 
-  const results = () => (
+  const registrationLine = data.partial.registration ? (
+    <div className="flex flex-wrap items-center gap-x-1 text-body text-text-2">
+      <span>Registration didn&apos;t load.</span>
+      <OverviewTextButton onClick={retry} busy={retrying} chevron={false}>
+        {retrying ? "Trying again…" : "Try again"}
+      </OverviewTextButton>
+    </div>
+  ) : (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-tile px-4 py-1 min-[821px]:px-6">
+      <p className="min-w-0 truncate py-2 text-body text-text-2">
+        <span
+          className={cn(
+            "mr-2 inline-block h-2 w-2 rounded-full align-middle",
+            reg.registered
+              ? "bg-success"
+              : reg.empty
+                ? "bg-border-strong"
+                : "bg-warning",
+          )}
+          aria-hidden
+        />
+        <span className="font-medium text-head">
+          {reg.semesterName || "Registration"}
+        </span>
+        <span className="mx-1.5 text-text-3">·</span>
+        {reg.registered ? "Registered" : reg.label}
+      </p>
+      <OverviewLink to="/student/registration">
+        {reg.registered ? "View registration" : "Registration"}
+      </OverviewLink>
+    </div>
+  );
+
+  const results = (
     <section className={overviewCardClass}>
       <SectionHead
         title="Latest results"
-        sub={resultsSub || undefined}
+        sub={data.latestSemester || undefined}
         action={
           data.latestResults.length > 0 ? (
             <OverviewLink to="/student/gradehub">All results</OverviewLink>
@@ -211,13 +287,19 @@ export default function StudentHomeOverview() {
         </div>
       ) : data.latestResults.length === 0 ? (
         <p className="text-body text-text-2">
-          No results published yet. They appear here once the exam cell publishes them.
+          No results published yet. They appear here once the exam cell
+          publishes them.
         </p>
       ) : (
         <ul className="divide-y divide-border">
           {data.latestResults.map((row, index) => (
-            <li key={`${row.subject}-${index}`} className="flex items-start justify-between gap-3 py-3 first:pt-1">
-              <span className="min-w-0 break-words text-body text-head">{row.subject}</span>
+            <li
+              key={`${row.subject}-${index}`}
+              className="flex items-start justify-between gap-3 py-3 first:pt-1"
+            >
+              <span className="min-w-0 break-words text-body text-head">
+                {row.subject}
+              </span>
               <span className="shrink-0 font-semibold tabular-nums text-head">
                 {Number(row.grade).toFixed(1)}
               </span>
@@ -228,11 +310,13 @@ export default function StudentHomeOverview() {
     </section>
   );
 
-  const notices = () => (
+  const notices = (
     <section className={overviewCardClass}>
       <SectionHead
         title="Notices"
-        action={<OverviewLink to="/student/notifications">All notices</OverviewLink>}
+        action={
+          <OverviewLink to="/student/notifications">All notices</OverviewLink>
+        }
       />
       {data.notifications.length === 0 ? (
         <p className="text-body text-text-2">No campus notices right now.</p>
@@ -240,14 +324,18 @@ export default function StudentHomeOverview() {
         <ul className="divide-y divide-border">
           {data.notifications.slice(0, 3).map((notice) => (
             <li key={notice.id} className="py-3 first:pt-1">
-              <p className="text-body font-medium text-head [overflow-wrap:anywhere]">{notice.title}</p>
+              <p className="text-body font-medium text-head [overflow-wrap:anywhere]">
+                {notice.title}
+              </p>
               {notice.content ? (
                 <p className="mt-0.5 line-clamp-2 text-dense text-text-2 [overflow-wrap:anywhere]">
                   {notice.content}
                 </p>
               ) : null}
               {notice.createdAt ? (
-                <p className="mt-1 text-small text-text-3">{formatWhen(notice.createdAt)}</p>
+                <p className="mt-1 text-small text-text-3">
+                  {formatWhen(notice.createdAt)}
+                </p>
               ) : null}
             </li>
           ))}
@@ -257,50 +345,24 @@ export default function StudentHomeOverview() {
   );
 
   return (
-    <div className="min-w-0 space-y-6 min-[821px]:space-y-8">
-      <StatGrid>
-        <OverviewStat
-          label="Attendance"
-          value={attendanceValue}
-          line={attendanceLine}
-          status={attendanceLow ? "warning" : undefined}
-        />
-        <OverviewStat
-          label="CGPA"
-          value={data.cgpa === null || data.cgpa === undefined ? "—" : Number(data.cgpa).toFixed(2)}
-          line={data.cgpa === null || data.cgpa === undefined ? "After results" : "All semesters"}
-        />
-        <OverviewStat
-          label="Latest SGPA"
-          value={
-            data.latestSgpa === null || data.latestSgpa === undefined
-              ? "—"
-              : Number(data.latestSgpa).toFixed(2)
+    <div className="min-w-0 space-y-4 min-[821px]:space-y-6">
+      {metrics}
+      {registrationLine}
+      {trend.length > 0 ? (
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 gap-6 min-[821px]:grid-cols-2">
+              <ListSkeleton rows={4} />
+              <ListSkeleton rows={4} />
+            </div>
           }
-          line={
-            data.latestSgpa === null || data.latestSgpa === undefined
-              ? "After results"
-              : data.latestSemester || "Latest semester"
-          }
-        />
-        <OverviewStat
-          label="Backlogs"
-          value={String(data.backlogs ?? 0)}
-          line={data.backlogs > 0 ? "Clear before next sem" : "None"}
-          status={data.backlogs > 0 ? "warning" : "success"}
-        />
-      </StatGrid>
-      <div className="grid grid-cols-1 gap-6 min-[821px]:hidden">
-        {registration()}
-        {results()}
-        {notices()}
-      </div>
-      <div className="hidden min-[821px]:grid min-[821px]:grid-cols-12 min-[821px]:items-start min-[821px]:gap-6">
-        <div className="col-span-7 min-w-0">{results()}</div>
-        <div className="col-span-5 min-w-0 space-y-6">
-          {registration()}
-          {notices()}
-        </div>
+        >
+          <SemesterTrendCharts trend={trend} />
+        </Suspense>
+      ) : null}
+      <div className="grid grid-cols-1 items-start gap-6 min-[1100px]:grid-cols-12">
+        <div className="min-w-0 min-[1100px]:col-span-7">{results}</div>
+        <div className="min-w-0 min-[1100px]:col-span-5">{notices}</div>
       </div>
     </div>
   );

@@ -377,3 +377,115 @@ export function registrationStatus(input: RegistrationInput): {
     empty: false,
   };
 }
+
+/** Per-semester grade points and attendance totals for one student. */
+export function studentSemesterTrendSql(schema: string): string {
+  return `
+    WITH ranked AS (
+      SELECT
+        g."semesterId",
+        g.grade,
+        s.credits,
+        ROW_NUMBER() OVER (
+          PARTITION BY g."subjectId", g."semesterId"
+          ORDER BY g."attemptNumber" DESC, COALESCE(g."passDate", g."updatedAt") DESC
+        ) AS attempt_rank
+      FROM ${schema}."Grade" g
+      JOIN ${schema}."Subject" s ON s.id = g."subjectId"
+      WHERE g."studentId" = $1
+    ),
+    sg AS (
+      SELECT "semesterId",
+             SUM(grade::numeric * credits::numeric)::float AS points,
+             SUM(credits::numeric)::float AS credits
+      FROM ranked
+      WHERE attempt_rank = 1
+      GROUP BY "semesterId"
+    ),
+    att AS (
+      SELECT "semesterId",
+             SUM("attendedClasses")::float AS attended,
+             SUM("totalClasses")::float AS total
+      FROM ${schema}."Attendance"
+      WHERE "studentId" = $1
+      GROUP BY "semesterId"
+    )
+    SELECT COALESCE(sg."semesterId", att."semesterId") AS semester,
+           sg.points, sg.credits, att.attended, att.total
+    FROM sg
+    FULL OUTER JOIN att ON att."semesterId" = sg."semesterId"
+  `;
+}
+
+export type SemesterTrendRow = {
+  semester: string;
+  points: number | string | null;
+  credits: number | string | null;
+  attended: number | string | null;
+  total: number | string | null;
+};
+
+export type SemesterTrendPoint = {
+  semesterId: string;
+  label: string;
+  sgpa: number | null;
+  cgpa: number | null;
+  attendancePct: number | null;
+  inProgress: boolean;
+};
+
+/** Chronological order key and short label for a semester id. */
+export function semesterOrder(id: string): { key: number; label: string } {
+  const value = String(id || "").toUpperCase();
+  const e = value.match(/E(\d+)-SEM-?([12])$/);
+  if (e) {
+    return {
+      key: (Number(e[1]) - 1) * 2 + (Number(e[2]) - 1),
+      label: `E${e[1]} · S${e[2]}`,
+    };
+  }
+  const ay = value.match(/AY-(\d{4})-(\d{2})-SEM-?([12])$/);
+  if (ay) {
+    return {
+      key: 100 + (Number(ay[1]) - 2000) * 2 + (Number(ay[3]) - 1),
+      label: `${ay[1].slice(2)}-${ay[2]} · S${ay[3]}`,
+    };
+  }
+  return { key: 1000, label: value };
+}
+
+/** Per-semester SGPA, running CGPA and attendance, oldest first. */
+export function buildSemesterTrend(rows: SemesterTrendRow[]): SemesterTrendPoint[] {
+  const ordered = rows
+    .filter((row) => row.semester)
+    .map((row) => ({ row, order: semesterOrder(row.semester) }))
+    .sort((a, b) => a.order.key - b.order.key);
+
+  let points = 0;
+  let credits = 0;
+  return ordered.map(({ row, order }) => {
+    const rowCredits = numOrNull(row.credits);
+    const rowPoints = numOrNull(row.points);
+    const graded = rowCredits !== null && rowCredits > 0 && rowPoints !== null;
+    if (graded) {
+      points += rowPoints as number;
+      credits += rowCredits as number;
+    }
+    const total = numOrNull(row.total);
+    const attended = numOrNull(row.attended);
+    const attendancePct =
+      total !== null && total > 0 && attended !== null
+        ? Math.round((attended / total) * 1000) / 10
+        : null;
+    return {
+      semesterId: row.semester,
+      label: order.label,
+      sgpa: graded
+        ? Math.round(((rowPoints as number) / (rowCredits as number)) * 100) / 100
+        : null,
+      cgpa: graded && credits > 0 ? Math.round((points / credits) * 100) / 100 : null,
+      attendancePct,
+      inProgress: !graded,
+    };
+  });
+}

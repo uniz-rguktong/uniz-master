@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { RecordList, RecordRow } from "@/components/ui/record-list";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { StatTile } from "@/components/ui/tile";
 import { portalSectionTitleClass } from "@/lib/portal-ui";
@@ -210,7 +211,9 @@ export default function GradeHub() {
     } catch (err: any) {
       console.error("Fetch grades error:", err);
       if (!silent) {
-        setError("Results could not be loaded. Check your connection and try again.");
+        setError(
+          "Results could not be loaded. Check your connection and try again.",
+        );
         setGrades(null);
       }
     } finally {
@@ -408,29 +411,43 @@ export default function GradeHub() {
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 min-[821px]:grid-cols-4">
-            <StatTile label="SGPA" value={formatGpa(grades.gpa)} line="This semester" />
-            <StatTile label="CGPA" value={formatGpa(grades.cgpa)} line="All semesters so far" />
+          <div className="grid grid-cols-2 gap-3 min-[821px]:grid-cols-4 min-[821px]:gap-4">
+            <StatTile
+              label="SGPA"
+              value={formatGpa(grades.gpa)}
+              line="This semester"
+            />
+            <StatTile
+              label="CGPA"
+              value={formatGpa(grades.cgpa)}
+              line="All semesters so far"
+            />
             <StatTile
               label="Credits"
-              value={Number.isInteger(semesterCredits) ? semesterCredits : semesterCredits.toFixed(1)}
+              value={
+                Number.isInteger(semesterCredits)
+                  ? semesterCredits
+                  : semesterCredits.toFixed(1)
+              }
               line="Regular subjects this semester"
             />
             <StatTile
               label="Backlogs"
               value={activeBacklogs}
-              line={activeBacklogs > 0 ? "Clear these in remedial exams" : "None pending"}
+              line={
+                activeBacklogs > 0
+                  ? "Clear these in remedial exams"
+                  : "None pending"
+              }
               status={activeBacklogs > 0 ? "warning" : undefined}
               icon={activeBacklogs > 0 ? AlertTriangle : undefined}
             />
           </div>
 
           {grades.regular?.length > 0 ? (
-            <section className="overflow-hidden border border-navy-100 bg-surface">
+            <section className="overflow-hidden rounded-lg border border-navy-100 bg-surface">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-4 py-3 sm:px-5">
-                <h3 className={portalSectionTitleClass}>
-                  Regular results
-                </h3>
+                <h3 className={portalSectionTitleClass}>Regular results</h3>
                 <Button
                   variant="outline"
                   size="compact"
@@ -440,21 +457,32 @@ export default function GradeHub() {
                   Download PDF
                 </Button>
               </div>
-              <Table
-                tone="navy"
-                columns={gradeColumns}
-                rows={toRows(grades.regular, "regular")}
-                getRowId={(row) => row.id}
-              />
+              <RecordList>
+                {toRows(grades.regular, "regular").map((row) => (
+                  <RecordRow
+                    key={row.id}
+                    title={row.subject}
+                    sub={`${Number(row.credits).toFixed(1)} credits${row.code ? ` · ${row.code}` : ""}`}
+                    value={row.grade}
+                    tone={row.grade === "R" ? "error" : undefined}
+                  />
+                ))}
+              </RecordList>
+              <div className="hidden sm:block">
+                <Table
+                  tone="navy"
+                  columns={gradeColumns}
+                  rows={toRows(grades.regular, "regular")}
+                  getRowId={(row) => row.id}
+                />
+              </div>
             </section>
           ) : null}
 
           {grades.remedial?.length > 0 ? (
-            <section className="overflow-hidden border border-navy-100 bg-surface">
+            <section className="overflow-hidden rounded-lg border border-navy-100 bg-surface">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-4 py-3 sm:px-5">
-                <h3 className={portalSectionTitleClass}>
-                  Remedial results
-                </h3>
+                <h3 className={portalSectionTitleClass}>Remedial results</h3>
                 <Button
                   variant="outline"
                   size="compact"
@@ -464,12 +492,25 @@ export default function GradeHub() {
                   Download remedial PDF
                 </Button>
               </div>
-              <Table
-                tone="navy"
-                columns={gradeColumns}
-                rows={toRows(grades.remedial, "remedial")}
-                getRowId={(row) => row.id}
-              />
+              <RecordList>
+                {toRows(grades.remedial, "remedial").map((row) => (
+                  <RecordRow
+                    key={row.id}
+                    title={row.subject}
+                    sub={`${Number(row.credits).toFixed(1)} credits${row.code ? ` · ${row.code}` : ""}`}
+                    value={row.grade}
+                    tone={row.grade === "R" ? "error" : undefined}
+                  />
+                ))}
+              </RecordList>
+              <div className="hidden sm:block">
+                <Table
+                  tone="navy"
+                  columns={gradeColumns}
+                  rows={toRows(grades.remedial, "remedial")}
+                  getRowId={(row) => row.id}
+                />
+              </div>
             </section>
           ) : null}
         </div>
