@@ -18,8 +18,14 @@ Do not paste database URLs, role passwords, or vault values into tickets or docs
 - Schema sidebar and table list (`TableSidebar`, schema preference in `schemaPreference.ts`).
 - Data grid with sort, filter, search, and pagination (`DataGrid`).
 - Cell and row editing, insert, and delete. Delete asks for confirmation. The dialog states that saved rows are removed and that each removal is kept in History and can be undone.
-- SQL panel for a command against the selected database (`SqlPanel`).
+- SQL panel for read queries and confirmed write commands against the selected database (`SqlPanel`). Write commands require typing a confirmation word and are recorded in History.
 - History drawer (`HistoryDrawer`). Saved changes can be reviewed. Row edits can be undone from the drawer. A SQL command cannot be undone with one click.
+
+## Safe operating rule
+
+Use the grid for a small, single-row correction: find the row by a unique ID, inspect it, edit only the wrong field, save, and check History. Use SQL only when the grid cannot do the repair. First run a `SELECT` using the exact filter you plan to change and inspect every matching row.
+
+Do not assume multi-statement SQL is one transaction. Do not run broad updates/deletes, change schema or constraints, or edit passwords/authentication/session/passkey/audit data. SQL writes are audited but are **not** one-click undoable. For multi-row or cross-table repairs, have a maintainer review the exact repair plan first. The [operator handbook](/admin/operator-handbook) has the table map and end-to-end workflows.
 
 The grid uses the same shared admin table that stacks into cards below 900px. See [Webadmin workspace](/admin/webadmin).
 

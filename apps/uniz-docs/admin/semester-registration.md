@@ -65,16 +65,31 @@ Group electives so students pick exactly N subjects from a set (e.g. one open el
 
 ---
 
-## Direct publish verification
+## Registration publish verification
 
-Sensitive actions (opening registration or publishing results) may require email OTP:
+Publishing a semester directly to students may require email OTP:
 
 1. Request code — sent to the webadmin's registered email
 2. Confirm with `POST /academics/semester/:id/publish` and the six-digit code
 
-This prevents accidental mass publication.
+This verifies the semester-registration publication action. It is separate from
+publishing grades/results by email; see [Academics](/admin/academics).
 
 ---
+
+## Google Form response import
+
+The academics service has a controlled response-import endpoint, but there is
+not a complete response-upload panel in the Semester Builder UI. The route is
+`POST /academics/registration/upload` and accepts a workbook, `semesterId`,
+optional `branch`, `dryRun`, and `mode`.
+
+Always dry-run first. `mode=replace` is the default and replaces existing
+registrations for students represented in the workbook; `mode=skip` leaves
+already-registered students unchanged. Treat replace as destructive and review
+the preview/errors before applying. See the
+[operator handbook](/admin/operator-handbook) for the full step-by-step guide
+and database recovery notes.
 
 ## API reference
 

@@ -5,6 +5,8 @@ description: "How deans, directors, and webadmins manage grades, semesters, stud
 
 The academic management section covers batch grades, bulk updates, student cohorts, and homepage banners. Dean, director, and the canonical webadmin account use these tools. The webadmin role is only username `webadmin` with mailbox `webadmin@rguktong.ac.in`. Any other account that still stores the role string is treated as faculty. See [Webadmin workspace](/admin/webadmin).
 
+For a step-by-step guide covering student onboarding, subjects, registration, grades/results, and safe database repairs, start with the [UniZ operator handbook](/admin/operator-handbook).
+
 ## Viewing batch grades
 
 Fetch grades for an entire batch at once using the batch grades endpoint. You can filter by branch, year, semester, and optionally limit results to failed students only.

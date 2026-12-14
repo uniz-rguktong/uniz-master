@@ -1,6 +1,6 @@
 # Semester Registration — Excel Bulk Upload
 
-**Status:** In implementation
+**Status:** Core import and student-registration APIs are implemented; a complete admin response-upload UI is not present.
 **Last reviewed:** 2026-07-17
 **Related (shipped):** Registration confirmation PDF — `GET /academics/student/registration/pdf`
 
