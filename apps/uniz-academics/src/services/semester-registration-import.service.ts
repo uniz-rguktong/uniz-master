@@ -252,21 +252,44 @@ function inferSubjectType(value: unknown): {
     };
   }
   const isOpen = upper.includes("OPEN");
-  const limitMatch = upper.match(/(\d)\s*,\s*(\d)/);
-  const explicitNumber = upper.match(/ELECTIVE\s*-?\s*(\d+)/);
+  const commaIndex = upper.indexOf(",");
+  const leftDigit =
+    commaIndex > 0 ? upper.slice(0, commaIndex).trimEnd().slice(-1) : "";
+  let rightIndex = commaIndex + 1;
+  while (
+    commaIndex >= 0 &&
+    rightIndex < upper.length &&
+    /\s/.test(upper[rightIndex])
+  ) {
+    rightIndex++;
+  }
+  const rightDigit = commaIndex >= 0 ? upper[rightIndex] || "" : "";
+  const hasPairLimit = /^\d$/.test(leftDigit) && /^\d$/.test(rightDigit);
+  const electiveIndex = upper.indexOf("ELECTIVE");
+  let explicitDigits = "";
+  if (electiveIndex >= 0) {
+    let digitIndex = electiveIndex + "ELECTIVE".length;
+    while (digitIndex < upper.length && /[\s-]/.test(upper[digitIndex])) {
+      digitIndex++;
+    }
+    while (digitIndex < upper.length && /^\d$/.test(upper[digitIndex])) {
+      explicitDigits += upper[digitIndex];
+      digitIndex++;
+    }
+  }
   const groupCode = isOpen
     ? "OPEN_ELECTIVE"
-    : limitMatch
-      ? `ELECTIVE-${limitMatch[0].replace(/\s+/g, "")}`
-      : explicitNumber
-        ? `ELECTIVE-${explicitNumber[1]}`
+    : hasPairLimit
+      ? `ELECTIVE-${leftDigit},${rightDigit}`
+      : explicitDigits
+        ? `ELECTIVE-${explicitDigits}`
         : "ELECTIVE";
   return {
     subjectType: isOpen ? "OPEN_ELECTIVE" : "ELECTIVE",
     isMandatory: false,
     electiveGroupCode: groupCode,
     electiveGroupName: raw || groupCode,
-    electiveLimit: limitMatch ? limitMatch[0].split(",").length : 1,
+    electiveLimit: hasPairLimit ? 2 : 1,
   };
 }
 
@@ -400,6 +423,10 @@ function parseCsvRecords(text: string): string[][] {
   let field = "";
   let quoted = false;
   const input = text.replace(/^\uFEFF/, "");
+  const maxInputLength = 5 * 1024 * 1024;
+  if (input.length > maxInputLength) {
+    throw new Error("CSV is too large. Keep the file under 5 MB.");
+  }
 
   for (let i = 0; i < input.length; i++) {
     const char = input[i];
