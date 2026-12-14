@@ -5,6 +5,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
   type AuthenticationResponseJSON,
+  type AuthenticatorTransportFuture,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
@@ -43,11 +44,11 @@ const VERIFICATION_FAILED = {
     "That passkey could not be verified. Try again or use your password.",
 };
 
-function splitTransports(value?: string | null): string[] {
+function splitTransports(value?: string | null): AuthenticatorTransportFuture[] {
   return String(value || "")
     .split(",")
     .map((item) => item.trim())
-    .filter(Boolean);
+    .filter(Boolean) as AuthenticatorTransportFuture[];
 }
 
 function cleanLabel(value: unknown, fallback: string): string {
