@@ -50,6 +50,19 @@ export const SET_NEW_PASS_ENDPOINT = `${BASE_URL}/auth/password/reset`;
 export const CHANGE_PASS_ENDPOINT = `${BASE_URL}/auth/password/change`;
 export const CHANGE_PASS_OTP_ENDPOINT = `${BASE_URL}/auth/password/change/otp`;
 
+// Account security — sessions and optional passkeys
+export const AUTH_SESSIONS = `${BASE_URL}/auth/sessions`;
+export const AUTH_SESSION = (id: string) =>
+  `${BASE_URL}/auth/sessions/${encodeURIComponent(id)}`;
+export const AUTH_SESSIONS_REVOKE_OTHERS = `${BASE_URL}/auth/sessions/revoke-others`;
+export const PASSKEYS = `${BASE_URL}/auth/passkeys`;
+export const PASSKEY_REGISTER_OPTIONS = `${BASE_URL}/auth/passkeys/registration/options`;
+export const PASSKEY_REGISTER_VERIFY = `${BASE_URL}/auth/passkeys/registration/verify`;
+export const PASSKEY_DELETE = (id: string) =>
+  `${BASE_URL}/auth/passkeys/${encodeURIComponent(id)}`;
+export const PASSKEY_LOGIN_OPTIONS = `${BASE_URL}/auth/passkeys/authentication/options`;
+export const PASSKEY_LOGIN_VERIFY = `${BASE_URL}/auth/passkeys/authentication/verify`;
+
 // Profile (User Service)
 export const STUDENT_INFO = `${BASE_URL}/profile/student/me`;
 export const STUDENT_BOOTSTRAP = `${BASE_URL}/profile/student/bootstrap`;
@@ -327,7 +340,9 @@ export const STUDENT_GRADES_TREND_ANALYTICS = (id: string) =>
 
 /** Headers for gateway analytics routes (JWT + optional API key). */
 export function getAnalyticsHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   if (ANALYTICS_KEY) headers["x-api-key"] = ANALYTICS_KEY;
   const token = getStoredAuthToken();
   if (token) headers.Authorization = `Bearer ${token}`;

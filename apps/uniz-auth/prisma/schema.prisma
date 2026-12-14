@@ -27,6 +27,47 @@ model AuthCredential {
   @@index([realEmail])
 }
 
+model AuthSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  // jti claim in the minted JWT. One row per signed-in device.
+  jti        String    @unique
+  userId     String    @db.Uuid
+  username   String
+  role       String    @default("student")
+  userAgent  String    @default("")
+  // Human label, e.g. "Chrome on macOS".
+  device     String    @default("")
+  ip         String    @default("")
+  // Credential generation at sign-in. A tokenVersion bump hides older rows.
+  tokenVersion Int      @default(0)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([userId, revokedAt])
+  @@index([userId, lastSeenAt])
+  @@index([expiresAt])
+}
+
+model AuthPasskey {
+  id           String    @id @default(uuid()) @db.Uuid
+  credentialId String    @unique
+  userId       String    @db.Uuid
+  username     String
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  // Comma-separated AuthenticatorTransport values.
+  transports   String    @default("")
+  deviceType   String    @default("")
+  backedUp     Boolean   @default(false)
+  label        String    @default("Passkey")
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([userId])
+}
+
 model OtpLog {
   id         String    @id @default(uuid()) @db.Uuid
   username   String

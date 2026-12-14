@@ -1,6 +1,39 @@
 export const PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
 export const AUTH_TOKEN_REVOKED = "AUTH_TOKEN_REVOKED";
 
+/** Redis marker for a session revoked before its JWT expired. */
+export const SESSION_REVOKED_KEY_PREFIX = "auth:session:revoked:";
+
+export function sessionRevocationKey(jti: string): string {
+  return `${SESSION_REVOKED_KEY_PREFIX}${String(jti || "").trim()}`;
+}
+
+/**
+ * Lifetime for the revocation marker: exactly as long as the token can still
+ * be replayed. Expired or version-less tokens need no marker.
+ */
+export function sessionRevocationTtlSeconds(
+  expSeconds?: number | null,
+  nowMs: number = Date.now(),
+): number {
+  const exp = Number(expSeconds);
+  if (!Number.isFinite(exp) || exp <= 0) return 0;
+  return Math.max(0, Math.floor(exp - nowMs / 1000));
+}
+
+/** A revoked `jti` is rejected even when the credential itself is current. */
+export function rejectRevokedSession(
+  jti: string | null | undefined,
+  revoked: boolean,
+): SessionRejection | null {
+  if (!jti || !revoked) return null;
+  return {
+    status: 401,
+    code: AUTH_TOKEN_REVOKED,
+    message: "This session was signed out. Please sign in again.",
+  };
+}
+
 export type SessionRejection = {
   status: 401 | 403;
   code: string;

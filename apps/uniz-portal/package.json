@@ -46,6 +46,7 @@
     "@radix-ui/react-separator": "^1.2.0",
     "@radix-ui/react-slot": "^1.5.0",
     "@radix-ui/react-tooltip": "^1.4.1",
+    "@simplewebauthn/browser": "^14.2.0",
     "@studio-freight/react-lenis": "^0.0.47",
     "@tailwindcss/line-clamp": "^0.4.4",
     "@types/three": "^0.187.0",

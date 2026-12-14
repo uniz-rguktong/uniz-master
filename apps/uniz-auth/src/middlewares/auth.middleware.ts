@@ -6,7 +6,9 @@ import {
   accessRole,
   decodeCredentialStatus,
   encodeCredentialStatus,
+  rejectRevokedSession,
   rejectStaleSession,
+  sessionRevocationKey,
 } from "@uniz/shared";
 import { prisma } from "../utils/prisma";
 import { redis } from "../utils/redis.util";
@@ -66,6 +68,25 @@ export const authMiddleware = async (
         code: ErrorCode.AUTH_UNAUTHORIZED,
         message: "Invalid token structure",
       });
+    }
+
+    // --- PER-SESSION REVOCATION ---
+    // The Redis marker is written when a device is signed out. Legacy tokens
+    // without a jti rely on tokenVersion instead.
+    if (parsed.data.jti) {
+      const revoked = await redis
+        .get(sessionRevocationKey(parsed.data.jti))
+        .catch(() => null);
+      const revocation = rejectRevokedSession(
+        parsed.data.jti,
+        Boolean(revoked),
+      );
+      if (revocation) {
+        return res.status(revocation.status).json({
+          code: revocation.code,
+          message: revocation.message,
+        });
+      }
     }
 
     // --- SUSPENSION CHECK (OPTIMIZED WITH REDIS) ---

@@ -12,10 +12,12 @@ import {
   VERIFY_OTP_ENDPOINT,
   SET_NEW_PASS_ENDPOINT,
   REQUEST_OTP_EMAIL_ENDPOINT,
+  PASSKEY_LOGIN_OPTIONS,
+  PASSKEY_LOGIN_VERIFY,
 } from "../../api/endpoints";
 import { apiClient } from "../../api/apiClient";
 import { parseJwt } from "../../utils/security";
-import { User, Lock, ArrowLeft, Mail } from "lucide-react";
+import { User, Lock, ArrowLeft, Mail, Fingerprint } from "lucide-react";
 import LoginScreen from "../../components/ui/login-1";
 import { UNIZ_CAMPUS_LABEL } from "@/constants/branding";
 import { Turnstile } from "@marsidev/react-turnstile";
@@ -96,6 +98,7 @@ interface SigninResponse {
   success?: boolean;
   role?: string;
   username?: string;
+  mustChangePassword?: boolean;
 }
 
 // ─── OTP Input Component ──────────────────────────────────────
@@ -561,52 +564,12 @@ export default function Signin({ type }: SigninProps) {
     return () => window.clearTimeout(timer);
   }, [captchaToken, captchaStatus, noteCaptchaProblem]);
 
-  const sendDataToBackend = useCallback(async () => {
-    if (username.trim() === "" || password.trim() === "") {
-      toast.error("Username and password are required");
-      return;
-    }
-
-    const idError = validateLoginIdentifier(username, type);
-    if (idError) {
-      toast.error(idError);
-      return;
-    }
-
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters long");
-      return;
-    }
-
-    try {
-      if (requiresCaptcha() && !captchaTokenRef.current) {
-        toast.error("Complete the security checkbox above, then try again.");
-        return;
-      }
-
-      setIsLoading(true);
-
-      const data = await apiClient<SigninResponse>(SIGNIN(type), {
-        method: "POST",
-        body: JSON.stringify({
-          username: normalizeLoginIdentifier(username, type),
-          password:
-            type === "student"
-              ? normalizeStudentPassword(
-                  password,
-                  normalizeLoginIdentifier(username, type),
-                )
-              : password.trim(),
-          captchaToken: captchaTokenRef.current,
-        }),
-      });
-
-      if (!data) {
-        resetCaptchaAfterFailure();
-        return;
-      }
-
-      // Explicit Role Mismatch Checks
+  /**
+   * Store the session and route to the right portal. Shared by password and
+   * passkey sign-in so both paths land in the same state.
+   */
+  const completeSignin = useCallback(
+    (data: SigninResponse, fallbackUsername = "") => {
       if (type === "admin" && data.role === "student") {
         toast.error(
           "This account is a Student account. Please use the Student Login.",
@@ -623,9 +586,9 @@ export default function Signin({ type }: SigninProps) {
 
       const token =
         data.student_token || data.admin_token || (data as any).token;
-      const resolvedUsername = data.username || username.trim();
+      const resolvedUsername = data.username || fallbackUsername;
       const goNext = (portal: "student" | "admin" | "faculty") => {
-        if ((data as { mustChangePassword?: boolean }).mustChangePassword) {
+        if (data.mustChangePassword) {
           setMustChangePassword(true);
           navigate("/set-password", { replace: true });
           return;
@@ -697,6 +660,111 @@ export default function Signin({ type }: SigninProps) {
       } else {
         toast.error("Access denied: Invalid credentials for this portal.");
       }
+    },
+    [type, navigate, setAuth, setAdmin, postLoginPath],
+  );
+
+  const signInWithPasskey = useCallback(async () => {
+    if (typeof window === "undefined" || !("PublicKeyCredential" in window)) {
+      toast.error("This browser does not support passkeys. Use your password.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const optionsResponse = await fetch(PASSKEY_LOGIN_OPTIONS, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const optionsPayload = await optionsResponse.json().catch(() => ({}));
+      if (!optionsResponse.ok) {
+        toast.error(
+          optionsPayload?.message ||
+            "Passkey sign-in is unavailable right now.",
+        );
+        return;
+      }
+
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      const response = await startAuthentication({
+        optionsJSON: optionsPayload.data?.options || optionsPayload.options,
+      });
+
+      const verifyResponse = await fetch(PASSKEY_LOGIN_VERIFY, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response }),
+      });
+      const data = (await verifyResponse
+        .json()
+        .catch(() => ({}))) as SigninResponse & {
+        message?: string;
+      };
+      if (!verifyResponse.ok || !data?.success) {
+        toast.error(
+          data?.message ||
+            "Passkey sign-in failed. Use your password to continue.",
+        );
+        return;
+      }
+      completeSignin(data);
+    } catch (error: any) {
+      if (error?.name === "NotAllowedError" || error?.name === "AbortError") {
+        toast.error("Passkey sign-in was cancelled.");
+      } else {
+        toast.error("Passkey sign-in failed. Use your password to continue.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [completeSignin]);
+
+  const sendDataToBackend = useCallback(async () => {
+    if (username.trim() === "" || password.trim() === "") {
+      toast.error("Username and password are required");
+      return;
+    }
+
+    const idError = validateLoginIdentifier(username, type);
+    if (idError) {
+      toast.error(idError);
+      return;
+    }
+
+    if (password.length < 6) {
+      toast.error("Password must be at least 6 characters long");
+      return;
+    }
+
+    try {
+      if (requiresCaptcha() && !captchaTokenRef.current) {
+        toast.error("Complete the security checkbox above, then try again.");
+        return;
+      }
+
+      setIsLoading(true);
+
+      const data = await apiClient<SigninResponse>(SIGNIN(type), {
+        method: "POST",
+        body: JSON.stringify({
+          username: normalizeLoginIdentifier(username, type),
+          password:
+            type === "student"
+              ? normalizeStudentPassword(
+                  password,
+                  normalizeLoginIdentifier(username, type),
+                )
+              : password.trim(),
+          captchaToken: captchaTokenRef.current,
+        }),
+      });
+
+      if (!data) {
+        resetCaptchaAfterFailure();
+        return;
+      }
+
+      completeSignin(data, username.trim());
     } catch (error: any) {
       console.error("Signin failed:", error);
       resetCaptchaAfterFailure();
@@ -704,16 +772,7 @@ export default function Signin({ type }: SigninProps) {
       setIsLoading(false);
       setWaitingForCaptcha(false);
     }
-  }, [
-    username,
-    password,
-    type,
-    navigate,
-    setAuth,
-    setAdmin,
-    postLoginPath,
-    resetCaptchaAfterFailure,
-  ]);
+  }, [username, password, type, completeSignin, resetCaptchaAfterFailure]);
 
   const requestOtp = useCallback(async () => {
     if (username.trim() === "") {
@@ -1045,25 +1104,51 @@ export default function Signin({ type }: SigninProps) {
           )}
 
           {step === "signin" && (
-            <Button
-              className={loginBtnClass}
-              size="hero"
-              isLoading={isLoading}
-              type="submit"
-              disabled={
-                !username.trim() ||
-                !password.trim() ||
-                (requiresCaptcha() && !captchaReady)
-              }
-            >
-              <span className="relative z-10">
-                {isLoading
-                  ? "Signing in…"
-                  : captchaWaiting
-                    ? "Waiting for security check…"
-                    : "Sign in"}
-              </span>
-            </Button>
+            <>
+              <Button
+                className={loginBtnClass}
+                size="hero"
+                isLoading={isLoading}
+                type="submit"
+                disabled={
+                  !username.trim() ||
+                  !password.trim() ||
+                  (requiresCaptcha() && !captchaReady)
+                }
+              >
+                <span className="relative z-10">
+                  {isLoading
+                    ? "Signing in…"
+                    : captchaWaiting
+                      ? "Waiting for security check…"
+                      : "Sign in"}
+                </span>
+              </Button>
+
+              {typeof window !== "undefined" &&
+                "PublicKeyCredential" in window && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3 pt-1">
+                      <span className="h-px flex-1 bg-border" />
+                      <span className="text-caption uppercase tracking-[0.08em] text-text-3">
+                        or
+                      </span>
+                      <span className="h-px flex-1 bg-border" />
+                    </div>
+                    <Button
+                      className={loginSecondaryBtnClass}
+                      variant="outline"
+                      size="lg"
+                      type="button"
+                      loading={isLoading}
+                      onclickFunction={signInWithPasskey}
+                    >
+                      <Fingerprint className="h-4 w-4" aria-hidden />
+                      Sign in with a passkey
+                    </Button>
+                  </div>
+                )}
+            </>
           )}
 
           {step === "forgot" && (
