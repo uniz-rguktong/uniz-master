@@ -19,6 +19,7 @@ Use the local VitePress search (**Ctrl/Cmd + K**) with the keywords below. Every
 | Session gate | mustChangePassword, tokenVersion, PASSWORD_CHANGE_REQUIRED, AUTH_TOKEN_REVOKED | [Security](/system/security), [Auth service](/services/auth) |
 | Light-only theme | forceLightTheme, no dark mode | [Introduction](/introduction), [Docs service](/services/docs) |
 | Database browser | dbadmin, /api/v1/dbadmin, webadmin SQL | [Database](/admin/database) |
+| Admin operator handbook | onboarding, subjects, registration, grades, results, database repair | [Operator handbook](/admin/operator-handbook) |
 | Roles screen | role_mgmt, permission matrix, dean, director | [Roles screen](/admin/roles-directory) |
 | Website editor | rguktong.in preview, publish, discard | [Website editor](/admin/website-editor) |
 | Email layout | wordmark, otp template, plain_notice, suppressed | [Notifications](/services/notifications), [Mail](/api/comms/mail) |
@@ -57,7 +58,7 @@ Use the local VitePress search (**Ctrl/Cmd + K**) with the keywords below. Every
 | Audience | Go to |
 |----------|--------|
 | Students | [Login](/students/login), [Academics](/students/academics), [Profile](/students/profile) |
-| Admins | [Overview](/admin/overview), [Webadmin](/admin/webadmin), [Roles screen](/admin/roles-directory), [Database](/admin/database), [Website editor](/admin/website-editor), [Semester registration](/admin/semester-registration) |
+| Admins | [Overview](/admin/overview), [Webadmin](/admin/webadmin), [Operator handbook](/admin/operator-handbook), [Roles screen](/admin/roles-directory), [Database](/admin/database), [Website editor](/admin/website-editor), [Semester registration](/admin/semester-registration) |
 | Faculty | [Grades](/faculty/grades), [Attendance](/faculty/attendance) |
 | API consumers | [API gateway map](/api/platform/gateway), [Health](/api/platform/health) |
 

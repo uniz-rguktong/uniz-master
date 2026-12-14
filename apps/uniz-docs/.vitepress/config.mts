@@ -60,6 +60,7 @@ export default defineConfig({
         text: 'Webadmin',
         items: [
           { text: 'Workspace', link: '/admin/webadmin' },
+          { text: 'Operator handbook — start here', link: '/admin/operator-handbook' },
           { text: 'Roles', link: '/admin/roles-directory' },
           { text: 'Database', link: '/admin/database' },
           { text: 'Website editor', link: '/admin/website-editor' },
@@ -142,6 +143,7 @@ export default defineConfig({
           items: [
             { text: 'Overview', link: '/admin/overview' },
             { text: 'Webadmin workspace', link: '/admin/webadmin' },
+            { text: 'Operator handbook — start here', link: '/admin/operator-handbook' },
             { text: 'Roles screen', link: '/admin/roles-directory' },
             { text: 'Database browser', link: '/admin/database' },
             { text: 'Website editor', link: '/admin/website-editor' },
