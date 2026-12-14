@@ -26,6 +26,19 @@ import { routerRateLimiter } from "../middlewares/router-limiter";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { validateRequest } from "../middlewares/validation.middleware";
 import { z } from "zod";
+import {
+  deleteOtherSessions,
+  deleteSession,
+  getSessions,
+} from "../controllers/session.controller";
+import {
+  authenticationOptions,
+  deletePasskey,
+  listPasskeys,
+  registrationOptions,
+  verifyAuthentication,
+  verifyRegistration,
+} from "../controllers/passkey.controller";
 
 const router = Router();
 router.use(routerRateLimiter);
@@ -73,6 +86,11 @@ const SignupSchema = z.object({
 const GlobalAdminResetSchema = z.object({
   targetUsername: z.string(),
   newPassword: z.string().min(6),
+});
+
+const PasskeyResponseSchema = z.object({
+  response: z.any(),
+  label: z.string().max(40).optional(),
 });
 
 router.post("/login", rateLimiter, validateRequest(LoginSchema), login); // Keep for compatibility if needed, but better to use specific ones
@@ -153,6 +171,36 @@ router.post(
   globalAdminResetPassword,
 );
 router.post("/admin/suspend", authMiddleware, toggleSuspension);
+
+// Account security: signed-in devices and optional passkeys.
+router.get("/sessions", authMiddleware, getSessions);
+router.post("/sessions/revoke-others", authMiddleware, deleteOtherSessions);
+router.delete("/sessions/:id", authMiddleware, deleteSession);
+
+router.get("/passkeys", authMiddleware, listPasskeys);
+router.post(
+  "/passkeys/registration/options",
+  authMiddleware,
+  registrationOptions,
+);
+router.post(
+  "/passkeys/registration/verify",
+  authMiddleware,
+  validateRequest(PasskeyResponseSchema),
+  verifyRegistration,
+);
+router.delete("/passkeys/:id", authMiddleware, deletePasskey);
+router.post(
+  "/passkeys/authentication/options",
+  rateLimiter,
+  authenticationOptions,
+);
+router.post(
+  "/passkeys/authentication/verify",
+  rateLimiter,
+  validateRequest(PasskeyResponseSchema),
+  verifyAuthentication,
+);
 
 router.post("/logout", (req: Request, res: Response) => {
   res.json({ success: true });

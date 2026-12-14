@@ -24,6 +24,7 @@ import {
   Home,
   HelpCircle,
   ClipboardCheck,
+  ShieldCheck,
   ChevronLeft,
   ChevronRight,
   Menu,
@@ -53,6 +54,7 @@ const SeatingArrangement = lazy(
   () => import("../pages/student/components/SeatingArrangement"),
 );
 const HelpSupport = lazy(() => import("../pages/student/HelpSupport"));
+const Security = lazy(() => import("../pages/student/security"));
 const NotificationCenter = lazy(() => import("../pages/NotificationCenter"));
 
 export { enableOutingsAndOutpasses } from "@/config/featureFlags";
@@ -63,6 +65,7 @@ interface MainContent {
     | "outing"
     | "gradehub"
     | "resetpassword"
+    | "security"
     | "dashboard"
     | "requestOuting"
     | "requestOutpass"
@@ -219,6 +222,14 @@ export default function Sidebar({ content }: MainContent) {
       section: "academics",
     },
     {
+      id: "security",
+      label: "Security",
+      href: "/student/security",
+      content: "security",
+      icon: ShieldCheck,
+      section: "account",
+    },
+    {
       id: "resetpassword",
       label: "Password",
       href: "/student/resetpassword",
@@ -248,6 +259,7 @@ export default function Sidebar({ content }: MainContent) {
     outing: <OutpassOuting request="outing" />,
     outpass: <OutpassOuting request="outpass" />,
     resetpassword: <ResetPassword />,
+    security: <Security />,
     requestOuting: <RequestComp type="outing" />,
     requestOutpass: <RequestComp type="outpass" />,
     dashboard: <Student />,

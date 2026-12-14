@@ -1,4 +1,5 @@
 import { useState, useRef, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   LogOut,
   Search,
@@ -6,6 +7,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  Shield,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -106,6 +108,7 @@ export default function AdminShell({
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
   const [profilePopupOpen, setProfilePopupOpen] = useState(false);
   const { profile } = useAdminProfile();
   const [profileOverride, setProfileOverride] = useState<{
@@ -385,6 +388,17 @@ export default function AdminShell({
               className="px-3 pb-2 text-small leading-4 text-text-2"
               value={headerSubtitle || profileEmail || username}
             />
+            <button
+              type="button"
+              className="flex h-10 w-full items-center gap-2 rounded-sm px-3 text-left text-dense font-medium text-text-2 hover:bg-tint"
+              onClick={() => {
+                setMenuOpen(false);
+                navigate("/admin/settings");
+              }}
+            >
+              <Shield size={15} aria-hidden />
+              Security &amp; devices
+            </button>
             <button
               type="button"
               className="flex h-10 w-full items-center rounded-sm px-3 text-left text-dense font-medium text-text-2 hover:bg-tint"

@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Users,
   Lock,
+  ShieldCheck,
   Pencil,
   Save,
   X,
@@ -26,6 +27,7 @@ import { Table } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AccountSecurity } from "@/components/security/AccountSecurity";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -47,7 +49,7 @@ import {
 /* ────────────────────────────────────────────────
    Types
 ────────────────────────────────────────────────── */
-type ActiveTab = "dashboard" | "profile" | "students" | "password";
+type ActiveTab = "dashboard" | "profile" | "students" | "password" | "security";
 
 interface FacultyProfile {
   id: string;
@@ -144,6 +146,7 @@ export default function FacultyDashboard() {
     { id: "profile", label: "My Profile", icon: User },
     { id: "students", label: "Branch Students", icon: Users },
     { id: "password", label: "Change Password", icon: Lock },
+    { id: "security", label: "Security", icon: ShieldCheck },
   ];
 
   const renderContent = () => {
@@ -165,6 +168,8 @@ export default function FacultyDashboard() {
         );
       case "password":
         return <PasswordSection />;
+      case "security":
+        return <AccountSecurity />;
       default:
         return (
           <OverviewSection

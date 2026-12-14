@@ -59,6 +59,10 @@ export {
 export {
   PASSWORD_CHANGE_REQUIRED,
   AUTH_TOKEN_REVOKED,
+  SESSION_REVOKED_KEY_PREFIX,
+  sessionRevocationKey,
+  sessionRevocationTtlSeconds,
+  rejectRevokedSession,
   isPasswordChangeExempt,
   rejectStaleSession,
   encodeCredentialStatus,
