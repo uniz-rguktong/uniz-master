@@ -4,12 +4,19 @@ import {
   ArrowLeft,
   BookOpen,
   ChevronDown,
+  Download,
   Loader2,
   Pencil,
   Save,
+  Upload,
 } from "lucide-react";
-import { apiClient } from "../../../api/apiClient";
-import { BASE_URL, DEAN_REVIEW } from "../../../api/endpoints";
+import { apiClient, apiRequest, downloadFile } from "../../../api/apiClient";
+import {
+  BASE_URL,
+  DEAN_REVIEW,
+  GET_REGISTRATION_SUBJECTS_TEMPLATE,
+  UPLOAD_REGISTRATION_SUBJECTS,
+} from "../../../api/endpoints";
 import { SectionHeader } from "../../../components/admin/SectionHeader";
 import { AdminDialog } from "../../../components/admin/AdminDialog";
 import { cn } from "../../../utils/cn";
@@ -63,6 +70,10 @@ export default function SemesterSubjectsManager({
     customCredits: 0,
   });
   const [saving, setSaving] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvPreview, setCsvPreview] = useState<any | null>(null);
+  const [csvErrors, setCsvErrors] = useState<any[]>([]);
+  const [csvBusy, setCsvBusy] = useState(false);
 
   const fetchAllocations = useCallback(async () => {
     setLoading(true);
@@ -116,6 +127,37 @@ export default function SemesterSubjectsManager({
       toast.error(e.message || "Failed to save");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const uploadCsv = async (dryRun: boolean) => {
+    if (!csvFile) return;
+    setCsvBusy(true);
+    setCsvErrors([]);
+    const body = new FormData();
+    body.append("file", csvFile);
+    body.append("semesterId", semester.id);
+    body.append("dryRun", String(dryRun));
+    try {
+      const result = await apiRequest<any>(UPLOAD_REGISTRATION_SUBJECTS, {
+        method: "POST",
+        body,
+      });
+      if (!result.ok) {
+        setCsvErrors(result.errors || [{ message: result.message }]);
+        setCsvPreview(null);
+        return;
+      }
+      if (dryRun) {
+        setCsvPreview(result.data);
+      } else {
+        setCsvPreview(null);
+        setCsvFile(null);
+        toast.success("Subject plan submitted for review");
+        onBack();
+      }
+    } finally {
+      setCsvBusy(false);
     }
   };
 
@@ -197,6 +239,128 @@ export default function SemesterSubjectsManager({
         title="Edit subject codes & names"
         subtitle={`Set official academic codes for ${semester.name}. Internal codes stay fixed for system use.`}
       />
+
+      <div className={cn(adminCardClass, "space-y-4 p-5")}>
+        <div>
+          <h2 className="font-semibold text-text">Prepare subjects from CSV</h2>
+          <p className="mt-1 text-sm text-text-2">
+            Upload one row per subject for batch{" "}
+            {semester.batch || "shown in the CSV"}. Preview validation first; submitting
+            sends the plan into the existing Dean/HOD review flow. Students still choose
+            and register their own subjects in the Register tab.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              downloadFile(
+                `${GET_REGISTRATION_SUBJECTS_TEMPLATE(semester.id)}&format=csv`,
+                `registration-subjects-${semester.id}.csv`,
+              )
+            }
+          >
+            <Download size={15} /> Download CSV template
+          </Button>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            className="max-w-full text-sm text-text-2 file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-2 file:font-medium file:text-text"
+            onChange={(event) => {
+              setCsvFile(event.target.files?.[0] || null);
+              setCsvPreview(null);
+              setCsvErrors([]);
+            }}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!csvFile || csvBusy}
+            onClick={() => uploadCsv(true)}
+          >
+            {csvBusy ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Upload size={15} />
+            )}
+            Review upload
+          </Button>
+        </div>
+        {csvPreview && (
+          <div className="rounded-lg border border-border bg-surface-2 p-4 text-sm">
+            <p className="font-semibold text-text">Preview passed</p>
+            <p className="mt-1 text-text-2">
+              {csvPreview.validRows} subject rows are valid for batch{" "}
+              {semester.batch}. No student registrations are created by this upload.
+            </p>
+            {csvPreview.preview?.length > 0 && (
+              <div className="mt-3 max-h-64 overflow-auto rounded border border-border">
+                <table className="w-full min-w-[680px] text-left text-xs">
+                  <thead className="sticky top-0 bg-surface-1 text-text-3">
+                    <tr>
+                      {["Branch", "Year", "Code", "Subject", "Type", "Credits"].map(
+                        (heading) => (
+                          <th key={heading} className="px-3 py-2 font-semibold">
+                            {heading}
+                          </th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {csvPreview.preview.map((row: any, index: number) => (
+                      <tr
+                        key={`${row.branch}-${row.officialCode}-${index}`}
+                        className="border-t border-border"
+                      >
+                        <td className="px-3 py-2">{row.branch}</td>
+                        <td className="px-3 py-2">{row.academicYear}</td>
+                        <td className="px-3 py-2 font-mono">{row.officialCode}</td>
+                        <td className="px-3 py-2">{row.subjectName}</td>
+                        <td className="px-3 py-2">{row.subjectType}</td>
+                        <td className="px-3 py-2">{row.credits}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {csvPreview.previewTruncated && (
+                  <p className="px-3 py-2 text-caption text-text-3">
+                    Showing first 100 rows. Review the full CSV before submission.
+                  </p>
+                )}
+              </div>
+            )}
+            <Button
+              type="button"
+              className="mt-3"
+              disabled={csvBusy || csvPreview.errors?.length > 0}
+              onClick={() => uploadCsv(false)}
+            >
+              {csvBusy && <Loader2 size={15} className="animate-spin" />}
+              Submit subject plan for review
+            </Button>
+          </div>
+        )}
+        {csvErrors.length > 0 && (
+          <div
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger/5 p-4 text-sm"
+          >
+            <p className="font-semibold text-danger">
+              Upload needs attention ({csvErrors.length} issue{csvErrors.length === 1 ? "" : "s"})
+            </p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-text-2">
+              {csvErrors.slice(0, 10).map((error, index) => (
+                <li key={`${error.row || "row"}-${index}`}>
+                  {error.row ? `Row ${error.row}: ` : ""}
+                  {error.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       <div className={cn(adminCardClass, "p-5 space-y-4")}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">

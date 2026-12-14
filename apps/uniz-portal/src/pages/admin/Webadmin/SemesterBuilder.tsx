@@ -291,7 +291,10 @@ export default function SemesterBuilder() {
     return (
       <SemesterSubjectsManager
         semester={manageSem}
-        onBack={() => setManageSem(null)}
+        onBack={() => {
+          setManageSem(null);
+          fetchSemesters();
+        }}
       />
     );
   }
