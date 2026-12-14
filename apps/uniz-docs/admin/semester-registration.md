@@ -41,6 +41,12 @@ Advance semester to `REGISTRATION_OPEN`. Students see the **Register** tab in th
 
 Semester cards show **Students registered** (distinct student count). Use **Registration tracking** for per-student pending/registered lists with search.
 
+  ### Prepare a batch semester from CSV
+
+Open **Semester subjects** for a draft or Dean-review semester, then use **Download CSV template**. Fill one row per subject allocation, repeating the semester's batch on every row. Upload the CSV and select **Review upload** to check the parsed subject rows and validation errors before saving.
+
+Submitting a valid plan creates or updates subject allocations and sends a draft semester into Dean review. Dean/HOD approval and the normal registration publishing step still apply. This CSV prepares the semester's subject plan; **it does not register students**. Students continue to choose their subjects themselves in the portal's **Register** tab after registration opens. Each batch must have its own semester.
+
   ### Close registration
 
 Move to `REGISTRATION_CLOSED` when the window ends or manually after the deadline.

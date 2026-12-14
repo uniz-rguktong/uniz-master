@@ -32,6 +32,8 @@ import {
   importRegistrationRows,
   parseRegistrationFormWorkbook,
   parseSubjectCatalogWorkbook,
+  parseSubjectCatalogCsv,
+  buildSubjectCatalogCsvTemplate,
   upsertSemesterSubjectCatalog,
   type RegistrationImportMode,
 } from "../services/semester-registration-import.service";
@@ -889,6 +891,19 @@ export const downloadRegistrationSubjectsTemplate = async (
   }
 
   const { semesterId, branch, year } = req.query;
+  if (String(req.query.format || "").toLowerCase() === "csv") {
+    const csv = buildSubjectCatalogCsvTemplate();
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    const suffix = req.query.semesterId
+      ? `-${String(req.query.semesterId).replace(/[^a-zA-Z0-9_-]/g, "_")}`
+      : "";
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="registration-subjects-template${suffix}.csv"`,
+    );
+    return res.send(`\uFEFF${csv}`);
+  }
+
   const buffer = await buildSubjectTemplateWorkbook({
     semesterId: semesterId ? String(semesterId) : undefined,
     branch: branch ? String(branch) : undefined,
@@ -907,7 +922,7 @@ export const downloadRegistrationSubjectsTemplate = async (
 };
 
 /**
- * @desc Upload semester subjects / allocations from webadmin Excel
+ * @desc Upload semester subjects / allocations from webadmin CSV or Excel
  * @access Webadmin, Dean, Director
  */
 export const uploadRegistrationSubjects = async (
@@ -926,7 +941,7 @@ export const uploadRegistrationSubjects = async (
     return res.status(400).json({ error: "semesterId is required" });
   }
   if (!req.file?.buffer) {
-    return res.status(400).json({ error: "Excel file is required" });
+    return res.status(400).json({ error: "A CSV or Excel file is required" });
   }
 
   try {
@@ -934,8 +949,42 @@ export const uploadRegistrationSubjects = async (
       where: { id: semesterId },
     });
     if (!semester) return res.status(404).json({ error: "Semester not found" });
-
-    const rows = await parseSubjectCatalogWorkbook(req.file.buffer);
+    const isCsv =
+      req.file.originalname.toLowerCase().endsWith(".csv") ||
+      req.file.mimetype.toLowerCase().includes("csv");
+    if (isCsv && !["DRAFT", "DEAN_REVIEW"].includes(semester.status)) {
+      return res.status(409).json({
+        error:
+          "CSV subject-plan uploads are available only while the semester is a draft or awaiting Dean review.",
+      });
+    }
+    if (isCsv && !semester.batch) {
+      return res.status(400).json({
+        error:
+          "Set the semester batch before uploading subjects. Each batch needs its own semester.",
+      });
+    }
+    const rows = isCsv
+      ? parseSubjectCatalogCsv(req.file.buffer)
+      : await parseSubjectCatalogWorkbook(req.file.buffer);
+    if (isCsv) {
+      const wrongBatchRows = rows
+        .map((row, index) => ({ row, index }))
+        .filter(
+          ({ row }) =>
+            row.batch.toUpperCase() !== semester.batch?.toUpperCase(),
+        );
+      if (wrongBatchRows.length) {
+        return res.status(400).json(
+          uploadRejected(
+            wrongBatchRows.slice(0, 100).map(({ row, index }) => ({
+              row: index + 2,
+              message: `Row ${index + 2}: batch ${row.batch || "(blank)"} does not match this semester's batch ${semester.batch}.`,
+            })),
+          ),
+        );
+      }
+    }
     const role = req.user?.role as string;
     const forceApprove =
       approve === true || approve === "true"

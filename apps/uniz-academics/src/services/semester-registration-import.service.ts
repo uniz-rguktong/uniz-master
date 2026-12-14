@@ -252,21 +252,44 @@ function inferSubjectType(value: unknown): {
     };
   }
   const isOpen = upper.includes("OPEN");
-  const limitMatch = upper.match(/(\d)\s*,\s*(\d)/);
-  const explicitNumber = upper.match(/ELECTIVE\s*-?\s*(\d+)/);
+  const commaIndex = upper.indexOf(",");
+  const leftDigit =
+    commaIndex > 0 ? upper.slice(0, commaIndex).trimEnd().slice(-1) : "";
+  let rightIndex = commaIndex + 1;
+  while (
+    commaIndex >= 0 &&
+    rightIndex < upper.length &&
+    /\s/.test(upper[rightIndex])
+  ) {
+    rightIndex++;
+  }
+  const rightDigit = commaIndex >= 0 ? upper[rightIndex] || "" : "";
+  const hasPairLimit = /^\d$/.test(leftDigit) && /^\d$/.test(rightDigit);
+  const electiveIndex = upper.indexOf("ELECTIVE");
+  let explicitDigits = "";
+  if (electiveIndex >= 0) {
+    let digitIndex = electiveIndex + "ELECTIVE".length;
+    while (digitIndex < upper.length && /[\s-]/.test(upper[digitIndex])) {
+      digitIndex++;
+    }
+    while (digitIndex < upper.length && /^\d$/.test(upper[digitIndex])) {
+      explicitDigits += upper[digitIndex];
+      digitIndex++;
+    }
+  }
   const groupCode = isOpen
     ? "OPEN_ELECTIVE"
-    : limitMatch
-      ? `ELECTIVE-${limitMatch[0].replace(/\s+/g, "")}`
-      : explicitNumber
-        ? `ELECTIVE-${explicitNumber[1]}`
+    : hasPairLimit
+      ? `ELECTIVE-${leftDigit},${rightDigit}`
+      : explicitDigits
+        ? `ELECTIVE-${explicitDigits}`
         : "ELECTIVE";
   return {
     subjectType: isOpen ? "OPEN_ELECTIVE" : "ELECTIVE",
     isMandatory: false,
     electiveGroupCode: groupCode,
     electiveGroupName: raw || groupCode,
-    electiveLimit: limitMatch ? limitMatch[0].split(",").length : 1,
+    electiveLimit: hasPairLimit ? 2 : 1,
   };
 }
 
@@ -394,6 +417,100 @@ function parseFlatSubjectCatalogWorkbook(
   return rows;
 }
 
+function parseCsvRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = "";
+  let quoted = false;
+  const input = text.replace(/^\uFEFF/, "");
+  const maxInputLength = 5 * 1024 * 1024;
+  if (input.length > maxInputLength) {
+    throw new Error("CSV is too large. Keep the file under 5 MB.");
+  }
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (char === '"') {
+      if (quoted && input[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (char === "," && !quoted) {
+      record.push(field.trim());
+      field = "";
+    } else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && input[i + 1] === "\n") i++;
+      record.push(field.trim());
+      if (record.some((value) => value !== "")) records.push(record);
+      record = [];
+      field = "";
+    } else {
+      field += char;
+    }
+  }
+  if (quoted) throw new Error("CSV contains an unclosed quoted field.");
+  record.push(field.trim());
+  if (record.some((value) => value !== "")) records.push(record);
+  return records;
+}
+
+export function parseSubjectCatalogCsv(buffer: Buffer): SubjectImportRow[] {
+  const records = parseCsvRecords(buffer.toString("utf8"));
+  if (!records.length) return [];
+  const headers = new Map(
+    records[0].map((value, index) => [
+      value.toLowerCase().replace(/\s+/g, " ").trim(),
+      index,
+    ]),
+  );
+  const get = (row: string[], aliases: string[]) => {
+    for (const alias of aliases) {
+      const index = headers.get(alias.toLowerCase());
+      if (index !== undefined) return row[index] || "";
+    }
+    return "";
+  };
+
+  return records.slice(1).map((values) => {
+    const branch = canonicalBranch(get(values, ["branch", "department"]));
+    const academicYear = get(values, ["academic year", "year"]).toUpperCase();
+    const batch = get(values, ["batch"]).toUpperCase();
+    const officialCode = normUpper(
+      get(values, ["subject code", "official code", "code"]),
+    );
+    const subjectName = get(values, ["subject name", "name"]);
+    const typeRaw = get(values, ["type", "subject type"]);
+    const mode = get(values, ["theory/lab/project", "mode"]);
+    const rawCredits = get(values, ["credits"]);
+    const credits = rawCredits === "" ? Number.NaN : Number(rawCredits);
+    const delivery = get(values, ["regular/nptel/elective", "delivery"]);
+    const inferred = inferSubjectType(typeRaw || delivery);
+    const electiveLimit = Number(get(values, ["elective limit"]));
+    return {
+      branch,
+      academicYear,
+      batch,
+      officialCode,
+      subjectName,
+      subjectType: inferred.subjectType,
+      mode,
+      credits,
+      delivery,
+      electiveGroupCode:
+        get(values, ["elective group", "elective group code"]) ||
+        inferred.electiveGroupCode,
+      electiveGroupName:
+        get(values, ["elective group name"]) || inferred.electiveGroupName,
+      electiveLimit:
+        Number.isFinite(electiveLimit) && electiveLimit > 0
+          ? electiveLimit
+          : inferred.electiveLimit,
+    };
+  });
+}
+
 export async function parseSubjectCatalogWorkbook(
   buffer: Buffer,
 ): Promise<SubjectImportRow[]> {
@@ -452,6 +569,10 @@ export async function parseSubjectCatalogWorkbook(
   });
 
   return rows.filter((r) => r.branch && r.academicYear && r.officialCode);
+}
+
+export function buildSubjectCatalogCsvTemplate(): string {
+  return "Branch,Academic Year,Batch,Subject Code,Subject Name,Type,Theory/Lab/Project,Credits,Regular/NPTEL/Elective,Elective Group,Elective Group Name,Elective Limit";
 }
 
 export function validateSubjectCatalogRows(
@@ -649,6 +770,28 @@ export async function upsertSemesterSubjectCatalog(opts: {
       semesterId: opts.semesterId,
       parsedRows: opts.rows.length,
       validRows: validRows.length,
+      preview: validRows
+        .slice(0, 100)
+        .map(
+          ({
+            branch,
+            academicYear,
+            batch,
+            officialCode,
+            subjectName,
+            subjectType,
+            credits,
+          }) => ({
+            branch,
+            academicYear,
+            batch,
+            officialCode,
+            subjectName,
+            subjectType,
+            credits,
+          }),
+        ),
+      previewTruncated: validRows.length > 100,
       subjectsUpserted: 0,
       allocationsUpserted: 0,
       electiveGroupsUpserted: 0,
