@@ -50,6 +50,19 @@ export const SET_NEW_PASS_ENDPOINT = `${BASE_URL}/auth/password/reset`;
 export const CHANGE_PASS_ENDPOINT = `${BASE_URL}/auth/password/change`;
 export const CHANGE_PASS_OTP_ENDPOINT = `${BASE_URL}/auth/password/change/otp`;
 
+// Account security — sessions and optional passkeys
+export const AUTH_SESSIONS = `${BASE_URL}/auth/sessions`;
+export const AUTH_SESSION = (id: string) =>
+  `${BASE_URL}/auth/sessions/${encodeURIComponent(id)}`;
+export const AUTH_SESSIONS_REVOKE_OTHERS = `${BASE_URL}/auth/sessions/revoke-others`;
+export const PASSKEYS = `${BASE_URL}/auth/passkeys`;
+export const PASSKEY_REGISTER_OPTIONS = `${BASE_URL}/auth/passkeys/registration/options`;
+export const PASSKEY_REGISTER_VERIFY = `${BASE_URL}/auth/passkeys/registration/verify`;
+export const PASSKEY_DELETE = (id: string) =>
+  `${BASE_URL}/auth/passkeys/${encodeURIComponent(id)}`;
+export const PASSKEY_LOGIN_OPTIONS = `${BASE_URL}/auth/passkeys/authentication/options`;
+export const PASSKEY_LOGIN_VERIFY = `${BASE_URL}/auth/passkeys/authentication/verify`;
+
 // Profile (User Service)
 export const STUDENT_INFO = `${BASE_URL}/profile/student/me`;
 export const STUDENT_BOOTSTRAP = `${BASE_URL}/profile/student/bootstrap`;
@@ -153,6 +166,8 @@ export const GET_REGISTRATION_SUBJECTS_TEMPLATE = (
 };
 export const UPLOAD_REGISTRATION_SUBJECTS = `${BASE_URL}/academics/registration/subjects/upload`;
 export const UPLOAD_REGISTRATION_RESPONSES = `${BASE_URL}/academics/registration/upload`;
+export const GET_SEMESTER_TEMPLATE = `${BASE_URL}/academics/semester/template`;
+export const IMPORT_SEMESTER = `${BASE_URL}/academics/semester/import`;
 export const UPLOAD_IMAGE = `${BASE_URL}/files/image/upload`;
 
 export const GET_ATTENDANCE_TEMPLATE = (
@@ -186,6 +201,8 @@ export const ADMIN_STUDENT_RESET_CAMPUS_PRESENCE = `${BASE_URL}/profile/admin/st
 export const ADMIN_CAMPUS_PRESENCE_STATS = `${BASE_URL}/profile/admin/analytics/campus-presence`;
 /** One SQL aggregate for the webadmin overview cards. Cached 60s on the user service. */
 export const ADMIN_OVERVIEW_SUMMARY = `${BASE_URL}/profile/admin/overview-summary`;
+/** Student-level onboarding rows for one batch. */
+export const ADMIN_ONBOARDING_STUDENTS = `${BASE_URL}/profile/admin/onboarding-students`;
 export const ADMIN_STUDENT_COHORT_ACTION = `${BASE_URL}/profile/admin/student/cohort-action`;
 
 // Student Bulk Management
@@ -325,7 +342,9 @@ export const STUDENT_GRADES_TREND_ANALYTICS = (id: string) =>
 
 /** Headers for gateway analytics routes (JWT + optional API key). */
 export function getAnalyticsHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   if (ANALYTICS_KEY) headers["x-api-key"] = ANALYTICS_KEY;
   const token = getStoredAuthToken();
   if (token) headers.Authorization = `Bearer ${token}`;

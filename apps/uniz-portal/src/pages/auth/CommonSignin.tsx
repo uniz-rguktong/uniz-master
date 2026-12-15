@@ -12,10 +12,12 @@ import {
   VERIFY_OTP_ENDPOINT,
   SET_NEW_PASS_ENDPOINT,
   REQUEST_OTP_EMAIL_ENDPOINT,
+  PASSKEY_LOGIN_OPTIONS,
+  PASSKEY_LOGIN_VERIFY,
 } from "../../api/endpoints";
 import { apiClient } from "../../api/apiClient";
 import { parseJwt } from "../../utils/security";
-import { User, Lock, ArrowLeft, Mail } from "lucide-react";
+import { User, Lock, ArrowLeft, Mail, Fingerprint } from "lucide-react";
 import LoginScreen from "../../components/ui/login-1";
 import { UNIZ_CAMPUS_LABEL } from "@/constants/branding";
 import { Turnstile } from "@marsidev/react-turnstile";
@@ -27,7 +29,6 @@ import {
   mustChangePassword,
   setMustChangePassword,
 } from "@/utils/portalSession";
-import { TurnstileLoadingPlaceholder } from "../../components/ui/TurnstileLoadingPlaceholder";
 import { prefetchTurnstile } from "../../utils/prefetchTurnstile";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -97,6 +98,7 @@ interface SigninResponse {
   success?: boolean;
   role?: string;
   username?: string;
+  mustChangePassword?: boolean;
 }
 
 // ─── OTP Input Component ──────────────────────────────────────
@@ -325,7 +327,7 @@ const TURNSTILE_OPTIONS = {
   retryInterval: 2000,
   refreshExpired: "auto",
   refreshTimeout: "auto",
-  appearance: "interaction-only",
+  appearance: "always",
   execution: "render",
 } as const;
 
@@ -337,23 +339,20 @@ const TURNSTILE_SCRIPT_OPTIONS = {
   onLoadCallbackName: "onloadTurnstileCallback",
 } as const;
 
-/** Turnstile — script starts in index.html; the widget renders on mount. */
+/** Turnstile — script starts in index.html; the Cloudflare widget renders on mount. */
 function TurnstileWidget({
   turnstileRef,
   captchaTokenRef,
   onTokenChange,
   onStatusChange,
   onProblem,
-  status,
 }: {
   turnstileRef: React.RefObject<any>;
   captchaTokenRef: React.MutableRefObject<string | null>;
   onTokenChange: (token: string | null) => void;
   onStatusChange: (status: "loading" | "ready" | "error") => void;
   onProblem: () => void;
-  status: "loading" | "ready" | "error";
 }) {
-  const [widgetMounted, setWidgetMounted] = useState(false);
   const problemRef = useRef(onProblem);
   problemRef.current = onProblem;
 
@@ -370,22 +369,15 @@ function TurnstileWidget({
   }
 
   return (
-    <div className="flex w-full flex-col items-center">
-      {!widgetMounted && status === "loading" ? (
-        <div className="flex w-full justify-center py-1">
-          <TurnstileLoadingPlaceholder compact />
-        </div>
-      ) : null}
+    <div className="flex w-full justify-center py-1">
       <Turnstile
         ref={turnstileRef}
         siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
         scriptOptions={TURNSTILE_SCRIPT_OPTIONS}
         options={TURNSTILE_OPTIONS}
-        onWidgetLoad={() => setWidgetMounted(true)}
         onSuccess={(token) => {
           captchaTokenRef.current = token;
           onTokenChange(token);
-          setWidgetMounted(true);
           onStatusChange("ready");
         }}
         onExpire={() => {
@@ -402,12 +394,10 @@ function TurnstileWidget({
 
 function CaptchaStatus({
   status,
-  hasToken,
   waitingOnSubmit,
   onRetry,
 }: {
   status: "loading" | "ready" | "error";
-  hasToken: boolean;
   waitingOnSubmit?: boolean;
   onRetry: () => void;
 }) {
@@ -420,27 +410,22 @@ function CaptchaStatus({
     return null;
   }
 
-  if (status === "error") {
-    return (
-      <Alert tone="warning">
-        Security check didn’t finish.{" "}
-        <button
-          type="button"
-          className="font-semibold underline underline-offset-2"
-          onClick={onRetry}
-        >
-          Try again
-        </button>
-      </Alert>
-    );
+  if (status !== "error") {
+    return null;
   }
 
-  // Success only with a live token. "ready" without one is a spent check.
-  if (hasToken) {
-    return <Alert tone="success">Security check complete</Alert>;
-  }
-
-  return null;
+  return (
+    <Alert tone="warning">
+      Security check didn’t finish.{" "}
+      <button
+        type="button"
+        className="font-semibold underline underline-offset-2"
+        onClick={onRetry}
+      >
+        Try again
+      </button>
+    </Alert>
+  );
 }
 
 // ─── Main Signin Component ────────────────────────────────────
@@ -579,52 +564,12 @@ export default function Signin({ type }: SigninProps) {
     return () => window.clearTimeout(timer);
   }, [captchaToken, captchaStatus, noteCaptchaProblem]);
 
-  const sendDataToBackend = useCallback(async () => {
-    if (username.trim() === "" || password.trim() === "") {
-      toast.error("Username and password are required");
-      return;
-    }
-
-    const idError = validateLoginIdentifier(username, type);
-    if (idError) {
-      toast.error(idError);
-      return;
-    }
-
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters long");
-      return;
-    }
-
-    try {
-      if (requiresCaptcha() && !captchaTokenRef.current) {
-        toast.error("Complete the security checkbox above, then try again.");
-        return;
-      }
-
-      setIsLoading(true);
-
-      const data = await apiClient<SigninResponse>(SIGNIN(type), {
-        method: "POST",
-        body: JSON.stringify({
-          username: normalizeLoginIdentifier(username, type),
-          password:
-            type === "student"
-              ? normalizeStudentPassword(
-                  password,
-                  normalizeLoginIdentifier(username, type),
-                )
-              : password.trim(),
-          captchaToken: captchaTokenRef.current,
-        }),
-      });
-
-      if (!data) {
-        resetCaptchaAfterFailure();
-        return;
-      }
-
-      // Explicit Role Mismatch Checks
+  /**
+   * Store the session and route to the right portal. Shared by password and
+   * passkey sign-in so both paths land in the same state.
+   */
+  const completeSignin = useCallback(
+    (data: SigninResponse, fallbackUsername = "") => {
       if (type === "admin" && data.role === "student") {
         toast.error(
           "This account is a Student account. Please use the Student Login.",
@@ -641,19 +586,17 @@ export default function Signin({ type }: SigninProps) {
 
       const token =
         data.student_token || data.admin_token || (data as any).token;
-      const resolvedUsername = data.username || username.trim();
+      const resolvedUsername = data.username || fallbackUsername;
       const goNext = (portal: "student" | "admin" | "faculty") => {
-        if ((data as { mustChangePassword?: boolean }).mustChangePassword) {
+        if (data.mustChangePassword) {
           setMustChangePassword(true);
           navigate("/set-password", { replace: true });
           return;
         }
         setMustChangePassword(false);
-        if (portal === "admin") {
-          setTimeout(() => navigate(postLoginPath("admin"), { replace: true }), 100);
-          return;
-        }
-        navigate(postLoginPath(portal), { replace: true });
+        // Full reload so every page boots with the new session instead of
+        // rendering against stale in-memory state from the login screen.
+        window.location.replace(postLoginPath(portal));
       };
 
       if (type === "student" && token && data.role === "student") {
@@ -717,6 +660,111 @@ export default function Signin({ type }: SigninProps) {
       } else {
         toast.error("Access denied: Invalid credentials for this portal.");
       }
+    },
+    [type, navigate, setAuth, setAdmin, postLoginPath],
+  );
+
+  const signInWithPasskey = useCallback(async () => {
+    if (typeof window === "undefined" || !("PublicKeyCredential" in window)) {
+      toast.error("This browser does not support passkeys. Use your password.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const optionsResponse = await fetch(PASSKEY_LOGIN_OPTIONS, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const optionsPayload = await optionsResponse.json().catch(() => ({}));
+      if (!optionsResponse.ok) {
+        toast.error(
+          optionsPayload?.message ||
+            "Passkey sign-in is unavailable right now.",
+        );
+        return;
+      }
+
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      const response = await startAuthentication({
+        optionsJSON: optionsPayload.data?.options || optionsPayload.options,
+      });
+
+      const verifyResponse = await fetch(PASSKEY_LOGIN_VERIFY, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response }),
+      });
+      const data = (await verifyResponse
+        .json()
+        .catch(() => ({}))) as SigninResponse & {
+        message?: string;
+      };
+      if (!verifyResponse.ok || !data?.success) {
+        toast.error(
+          data?.message ||
+            "Passkey sign-in failed. Use your password to continue.",
+        );
+        return;
+      }
+      completeSignin(data);
+    } catch (error: any) {
+      if (error?.name === "NotAllowedError" || error?.name === "AbortError") {
+        toast.error("Passkey sign-in was cancelled.");
+      } else {
+        toast.error("Passkey sign-in failed. Use your password to continue.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [completeSignin]);
+
+  const sendDataToBackend = useCallback(async () => {
+    if (username.trim() === "" || password.trim() === "") {
+      toast.error("Username and password are required");
+      return;
+    }
+
+    const idError = validateLoginIdentifier(username, type);
+    if (idError) {
+      toast.error(idError);
+      return;
+    }
+
+    if (password.length < 6) {
+      toast.error("Password must be at least 6 characters long");
+      return;
+    }
+
+    try {
+      if (requiresCaptcha() && !captchaTokenRef.current) {
+        toast.error("Complete the security checkbox above, then try again.");
+        return;
+      }
+
+      setIsLoading(true);
+
+      const data = await apiClient<SigninResponse>(SIGNIN(type), {
+        method: "POST",
+        body: JSON.stringify({
+          username: normalizeLoginIdentifier(username, type),
+          password:
+            type === "student"
+              ? normalizeStudentPassword(
+                  password,
+                  normalizeLoginIdentifier(username, type),
+                )
+              : password.trim(),
+          captchaToken: captchaTokenRef.current,
+        }),
+      });
+
+      if (!data) {
+        resetCaptchaAfterFailure();
+        return;
+      }
+
+      completeSignin(data, username.trim());
     } catch (error: any) {
       console.error("Signin failed:", error);
       resetCaptchaAfterFailure();
@@ -724,16 +772,7 @@ export default function Signin({ type }: SigninProps) {
       setIsLoading(false);
       setWaitingForCaptcha(false);
     }
-  }, [
-    username,
-    password,
-    type,
-    navigate,
-    setAuth,
-    setAdmin,
-    postLoginPath,
-    resetCaptchaAfterFailure,
-  ]);
+  }, [username, password, type, completeSignin, resetCaptchaAfterFailure]);
 
   const requestOtp = useCallback(async () => {
     if (username.trim() === "") {
@@ -1055,11 +1094,9 @@ export default function Signin({ type }: SigninProps) {
                   setCaptchaStatus(next);
                 }}
                 onProblem={noteCaptchaProblem}
-                status={captchaStatus}
               />
               <CaptchaStatus
                 status={captchaStatus}
-                hasToken={!!captchaToken}
                 waitingOnSubmit={waitingForCaptcha}
                 onRetry={retryCaptcha}
               />
@@ -1067,25 +1104,51 @@ export default function Signin({ type }: SigninProps) {
           )}
 
           {step === "signin" && (
-            <Button
-              className={loginBtnClass}
-              size="hero"
-              isLoading={isLoading}
-              type="submit"
-              disabled={
-                !username.trim() ||
-                !password.trim() ||
-                (requiresCaptcha() && !captchaReady)
-              }
-            >
-              <span className="relative z-10">
-                {isLoading
-                  ? "Signing in…"
-                  : captchaWaiting
-                    ? "Waiting for security check…"
-                    : "Sign in"}
-              </span>
-            </Button>
+            <>
+              <Button
+                className={loginBtnClass}
+                size="hero"
+                isLoading={isLoading}
+                type="submit"
+                disabled={
+                  !username.trim() ||
+                  !password.trim() ||
+                  (requiresCaptcha() && !captchaReady)
+                }
+              >
+                <span className="relative z-10">
+                  {isLoading
+                    ? "Signing in…"
+                    : captchaWaiting
+                      ? "Waiting for security check…"
+                      : "Sign in"}
+                </span>
+              </Button>
+
+              {typeof window !== "undefined" &&
+                "PublicKeyCredential" in window && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3 pt-1">
+                      <span className="h-px flex-1 bg-border" />
+                      <span className="text-caption uppercase tracking-[0.08em] text-text-3">
+                        or
+                      </span>
+                      <span className="h-px flex-1 bg-border" />
+                    </div>
+                    <Button
+                      className={loginSecondaryBtnClass}
+                      variant="outline"
+                      size="lg"
+                      type="button"
+                      loading={isLoading}
+                      onclickFunction={signInWithPasskey}
+                    >
+                      <Fingerprint className="h-4 w-4" aria-hidden />
+                      Sign in with a passkey
+                    </Button>
+                  </div>
+                )}
+            </>
           )}
 
           {step === "forgot" && (

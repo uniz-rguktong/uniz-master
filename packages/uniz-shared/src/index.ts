@@ -59,6 +59,10 @@ export {
 export {
   PASSWORD_CHANGE_REQUIRED,
   AUTH_TOKEN_REVOKED,
+  SESSION_REVOKED_KEY_PREFIX,
+  sessionRevocationKey,
+  sessionRevocationTtlSeconds,
+  rejectRevokedSession,
   isPasswordChangeExempt,
   rejectStaleSession,
   encodeCredentialStatus,
@@ -74,3 +78,6 @@ export {
   DEFAULT_STUDENT_BRANCH,
   type EngineeringBranch,
 } from "./branches";
+
+export { routerLimiterOptions, clientKey } from "./router-limiter";
+export { sanitizeLog } from "./log-sanitize";

@@ -12,6 +12,7 @@
 - Admin Guide
   - [Overview](admin/overview)
   - [Webadmin workspace](admin/webadmin)
+  - [Operator handbook — start here](admin/operator-handbook)
   - [Roles screen](admin/roles-directory)
   - [Database browser](admin/database)
   - [Website editor](admin/website-editor)

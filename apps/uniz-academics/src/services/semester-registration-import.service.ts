@@ -252,21 +252,44 @@ function inferSubjectType(value: unknown): {
     };
   }
   const isOpen = upper.includes("OPEN");
-  const limitMatch = upper.match(/(\d)\s*,\s*(\d)/);
-  const explicitNumber = upper.match(/ELECTIVE\s*-?\s*(\d+)/);
+  const commaIndex = upper.indexOf(",");
+  const leftDigit =
+    commaIndex > 0 ? upper.slice(0, commaIndex).trimEnd().slice(-1) : "";
+  let rightIndex = commaIndex + 1;
+  while (
+    commaIndex >= 0 &&
+    rightIndex < upper.length &&
+    /\s/.test(upper[rightIndex])
+  ) {
+    rightIndex++;
+  }
+  const rightDigit = commaIndex >= 0 ? upper[rightIndex] || "" : "";
+  const hasPairLimit = /^\d$/.test(leftDigit) && /^\d$/.test(rightDigit);
+  const electiveIndex = upper.indexOf("ELECTIVE");
+  let explicitDigits = "";
+  if (electiveIndex >= 0) {
+    let digitIndex = electiveIndex + "ELECTIVE".length;
+    while (digitIndex < upper.length && /[\s-]/.test(upper[digitIndex])) {
+      digitIndex++;
+    }
+    while (digitIndex < upper.length && /^\d$/.test(upper[digitIndex])) {
+      explicitDigits += upper[digitIndex];
+      digitIndex++;
+    }
+  }
   const groupCode = isOpen
     ? "OPEN_ELECTIVE"
-    : limitMatch
-      ? `ELECTIVE-${limitMatch[0].replace(/\s+/g, "")}`
-      : explicitNumber
-        ? `ELECTIVE-${explicitNumber[1]}`
+    : hasPairLimit
+      ? `ELECTIVE-${leftDigit},${rightDigit}`
+      : explicitDigits
+        ? `ELECTIVE-${explicitDigits}`
         : "ELECTIVE";
   return {
     subjectType: isOpen ? "OPEN_ELECTIVE" : "ELECTIVE",
     isMandatory: false,
     electiveGroupCode: groupCode,
     electiveGroupName: raw || groupCode,
-    electiveLimit: limitMatch ? limitMatch[0].split(",").length : 1,
+    electiveLimit: hasPairLimit ? 2 : 1,
   };
 }
 
@@ -394,6 +417,100 @@ function parseFlatSubjectCatalogWorkbook(
   return rows;
 }
 
+function parseCsvRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = "";
+  let quoted = false;
+  const input = text.replace(/^\uFEFF/, "");
+  const maxInputLength = 5 * 1024 * 1024;
+  if (input.length > maxInputLength) {
+    throw new Error("CSV is too large. Keep the file under 5 MB.");
+  }
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (char === '"') {
+      if (quoted && input[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (char === "," && !quoted) {
+      record.push(field.trim());
+      field = "";
+    } else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && input[i + 1] === "\n") i++;
+      record.push(field.trim());
+      if (record.some((value) => value !== "")) records.push(record);
+      record = [];
+      field = "";
+    } else {
+      field += char;
+    }
+  }
+  if (quoted) throw new Error("CSV contains an unclosed quoted field.");
+  record.push(field.trim());
+  if (record.some((value) => value !== "")) records.push(record);
+  return records;
+}
+
+export function parseSubjectCatalogCsv(buffer: Buffer): SubjectImportRow[] {
+  const records = parseCsvRecords(buffer.toString("utf8"));
+  if (!records.length) return [];
+  const headers = new Map(
+    records[0].map((value, index) => [
+      value.toLowerCase().replace(/\s+/g, " ").trim(),
+      index,
+    ]),
+  );
+  const get = (row: string[], aliases: string[]) => {
+    for (const alias of aliases) {
+      const index = headers.get(alias.toLowerCase());
+      if (index !== undefined) return row[index] || "";
+    }
+    return "";
+  };
+
+  return records.slice(1).map((values) => {
+    const branch = canonicalBranch(get(values, ["branch", "department"]));
+    const academicYear = get(values, ["academic year", "year"]).toUpperCase();
+    const batch = get(values, ["batch"]).toUpperCase();
+    const officialCode = normUpper(
+      get(values, ["subject code", "official code", "code"]),
+    );
+    const subjectName = get(values, ["subject name", "name"]);
+    const typeRaw = get(values, ["type", "subject type"]);
+    const mode = get(values, ["theory/lab/project", "mode"]);
+    const rawCredits = get(values, ["credits"]);
+    const credits = rawCredits === "" ? Number.NaN : Number(rawCredits);
+    const delivery = get(values, ["regular/nptel/elective", "delivery"]);
+    const inferred = inferSubjectType(typeRaw || delivery);
+    const electiveLimit = Number(get(values, ["elective limit"]));
+    return {
+      branch,
+      academicYear,
+      batch,
+      officialCode,
+      subjectName,
+      subjectType: inferred.subjectType,
+      mode,
+      credits,
+      delivery,
+      electiveGroupCode:
+        get(values, ["elective group", "elective group code"]) ||
+        inferred.electiveGroupCode,
+      electiveGroupName:
+        get(values, ["elective group name"]) || inferred.electiveGroupName,
+      electiveLimit:
+        Number.isFinite(electiveLimit) && electiveLimit > 0
+          ? electiveLimit
+          : inferred.electiveLimit,
+    };
+  });
+}
+
 export async function parseSubjectCatalogWorkbook(
   buffer: Buffer,
 ): Promise<SubjectImportRow[]> {
@@ -452,6 +569,10 @@ export async function parseSubjectCatalogWorkbook(
   });
 
   return rows.filter((r) => r.branch && r.academicYear && r.officialCode);
+}
+
+export function buildSubjectCatalogCsvTemplate(): string {
+  return "Branch,Academic Year,Batch,Subject Code,Subject Name,Type,Theory/Lab/Project,Credits,Regular/NPTEL/Elective,Elective Group,Elective Group Name,Elective Limit";
 }
 
 export function validateSubjectCatalogRows(
@@ -649,6 +770,28 @@ export async function upsertSemesterSubjectCatalog(opts: {
       semesterId: opts.semesterId,
       parsedRows: opts.rows.length,
       validRows: validRows.length,
+      preview: validRows
+        .slice(0, 100)
+        .map(
+          ({
+            branch,
+            academicYear,
+            batch,
+            officialCode,
+            subjectName,
+            subjectType,
+            credits,
+          }) => ({
+            branch,
+            academicYear,
+            batch,
+            officialCode,
+            subjectName,
+            subjectType,
+            credits,
+          }),
+        ),
+      previewTruncated: validRows.length > 100,
       subjectsUpserted: 0,
       allocationsUpserted: 0,
       electiveGroupsUpserted: 0,
@@ -1074,8 +1217,9 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   sheet.columns = columns;
 
   if (opts?.semesterId) {
-    const { loadTemplateSubjectsFromSemester } =
-      await import("../utils/semester-subject.util");
+    const { loadTemplateSubjectsFromSemester } = await import(
+      "../utils/semester-subject.util"
+    );
     const { subjects } = await loadTemplateSubjectsFromSemester({
       academicSemesterId: opts.semesterId,
       branch: opts.branch,
@@ -1107,10 +1251,21 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   }
 
   // Example rows when no semester data exists yet.
+  let sampleAcademicYear = "E2";
+  let sampleBatch = "O23";
+  if (opts?.semesterId) {
+    const semester = await prisma.academicSemester.findUnique({
+      where: { id: opts.semesterId },
+      select: { name: true, batch: true },
+    });
+    const year = String(semester?.name || "").match(/\bE[1-4]\b/i);
+    if (year) sampleAcademicYear = year[0].toUpperCase();
+    if (semester?.batch) sampleBatch = semester.batch;
+  }
   sheet.addRow({
     branch: "CSE",
-    academicYear: "E2",
-    batch: "O23",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CS2101",
     subjectName: "Design & Analysis of Algorithms",
     subjectType: "Core",
@@ -1122,8 +1277,8 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   });
   sheet.addRow({
     branch: "CSE",
-    academicYear: "E4",
-    batch: "O21",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CS41XX",
     subjectName: "The Joy Of Computing Using Python (NPTEL)",
     subjectType: "Elective-4",
@@ -1135,8 +1290,8 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   });
   sheet.addRow({
     branch: "CSE",
-    academicYear: "E4",
-    batch: "O21",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CS41XX",
     subjectName: "Introduction to Internet of Things (NPTEL)",
     subjectType: "Elective-4",
@@ -1148,8 +1303,8 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   });
   sheet.addRow({
     branch: "CE",
-    academicYear: "E4",
-    batch: "O21",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CE41XX",
     subjectName: "Sustainable Transportation Systems",
     subjectType: "Elective-2",
@@ -1161,8 +1316,8 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   });
   sheet.addRow({
     branch: "CE",
-    academicYear: "E4",
-    batch: "O21",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CE41XX",
     subjectName: "Ground Improvement",
     subjectType: "Elective-2",
@@ -1172,5 +1327,1011 @@ export async function buildSubjectTemplateWorkbook(opts?: {
     electiveGroupCode: "ELECTIVE-2",
     electiveLimit: 2,
   });
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+/* ------------------------------------------------------------------ *
+ *  Semester creation from a single Excel workbook
+ * ------------------------------------------------------------------ */
+
+export type SemesterTemplateSemester = {
+  id: string;
+  name: string;
+  academicYear: string;
+  batch: string;
+  program: string;
+  registrationStart: string;
+  registrationEnd: string;
+  semesterStart: string;
+  semesterEnd: string;
+};
+
+export type SemesterTemplateSubject = SubjectImportRow & {
+  isMandatory: boolean;
+  row: number;
+};
+
+export type SemesterTemplateGroup = {
+  branch: string;
+  academicYear: string;
+  groupCode: string;
+  groupName: string;
+  selectionLimit: number;
+};
+
+export type SemesterTemplateError = {
+  sheet: string;
+  row?: number;
+  message: string;
+};
+
+export type ParsedSemesterTemplate = {
+  semester: SemesterTemplateSemester;
+  subjects: SemesterTemplateSubject[];
+  electiveGroups: SemesterTemplateGroup[];
+};
+
+const TEMPLATE_SHEET_SEMESTER = "Semester";
+const TEMPLATE_SHEET_SUBJECTS = "Subjects";
+const TEMPLATE_SHEET_GROUPS = "Elective Groups";
+
+function templateSheet(
+  workbook: ExcelJS.Workbook,
+  name: string,
+): ExcelJS.Worksheet | undefined {
+  return workbook.worksheets.find(
+    (sheet) => sheet.name.trim().toLowerCase() === name.toLowerCase(),
+  );
+}
+
+function templateDateText(value: ExcelJS.CellValue): string {
+  if (value == null) return "";
+  if (value instanceof Date) {
+    const year = value.getUTCFullYear();
+    const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(value.getUTCDate()).padStart(2, "0");
+    const hours = value.getUTCHours();
+    const minutes = value.getUTCMinutes();
+    if (hours || minutes) {
+      return `${year}-${month}-${day} ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    }
+    return `${year}-${month}-${day}`;
+  }
+  if (typeof value === "number") {
+    const date = new Date(Math.round((value - 25569) * 86400 * 1000));
+    if (!Number.isNaN(date.getTime())) {
+      return templateDateText(date);
+    }
+  }
+  if (typeof value === "object" && "text" in value) {
+    return norm(value.text);
+  }
+  if (typeof value === "object" && "richText" in value) {
+    return (value.richText || []).map((part: any) => part.text || "").join("");
+  }
+  return norm(value);
+}
+
+function parseTemplateDate(value: unknown): Date | null {
+  const raw = norm(value);
+  if (!raw) return null;
+  const normalized = raw.replace(/\s+/, "T");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+    return new Date(`${normalized}T00:00:00+05:30`);
+  }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(normalized)) {
+    return new Date(`${normalized}+05:30`);
+  }
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function deriveSemesterId(opts: {
+  explicitId?: string;
+  name: string;
+  batch: string;
+}): string {
+  const explicit = norm(opts.explicitId)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (explicit) return explicit.slice(0, 120);
+  if (!norm(opts.name)) return "";
+
+  const name = norm(opts.name).toUpperCase();
+  const batch =
+    norm(opts.batch).toUpperCase() || name.match(/\b([A-Z]\d{2})\b/)?.[1] || "";
+  const year = name.match(/\bE[1-4]\b/)?.[0] || "";
+  const sem = name.match(/SEM[-\s]?([12])/i)?.[1] || "";
+  if (batch && year && sem) return `${batch}-${year}-SEM-${sem}`;
+
+  const fallback = name.replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return (fallback || `SEMESTER-${Date.now()}`).slice(0, 120);
+}
+
+function templateSubjectKind(
+  typeRaw: string,
+  deliveryRaw: string,
+): {
+  subjectType: string;
+  isMandatory: boolean;
+  electiveGroupCode: string;
+  electiveGroupName: string;
+  electiveLimit: number;
+} {
+  const type = norm(typeRaw);
+  const delivery = norm(deliveryRaw);
+  const text = `${type} ${delivery}`.toUpperCase();
+
+  if (!text.trim() || text.includes("CORE")) {
+    return {
+      subjectType: "CORE",
+      isMandatory: true,
+      electiveGroupCode: "",
+      electiveGroupName: "",
+      electiveLimit: 1,
+    };
+  }
+
+  const isOpen = text.includes("OPEN");
+  const isPe =
+    !isOpen &&
+    (/\bPE\b/.test(text) ||
+      text.includes("PHYSICAL") ||
+      text.includes("ACTIVITY"));
+  const digits = text.match(/ELECTIVE\s*[- ]?\s*(\d+)/)?.[1] || "";
+  const groupCode = isOpen
+    ? "OPEN_ELECTIVE"
+    : isPe
+      ? "PE"
+      : digits
+        ? `ELECTIVE-${digits}`
+        : "ELECTIVE";
+
+  return {
+    subjectType: isOpen ? "OPEN_ELECTIVE" : isPe ? "PE" : "ELECTIVE",
+    isMandatory: false,
+    electiveGroupCode: groupCode,
+    electiveGroupName: type || delivery || groupCode,
+    electiveLimit: 1,
+  };
+}
+
+function parseTemplateMandatory(value: unknown, fallback: boolean): boolean {
+  const raw = norm(value).toLowerCase();
+  if (!raw) return fallback;
+  if (["yes", "y", "true", "1", "mandatory", "required"].includes(raw)) {
+    return true;
+  }
+  if (["no", "n", "false", "0", "optional", "elective"].includes(raw)) {
+    return false;
+  }
+  return fallback;
+}
+
+function parseTemplateSemesterSheet(
+  workbook: ExcelJS.Workbook,
+): SemesterTemplateSemester {
+  const sheet = templateSheet(workbook, TEMPLATE_SHEET_SEMESTER);
+  if (!sheet) {
+    throw new Error(
+      `Workbook is missing the "${TEMPLATE_SHEET_SEMESTER}" sheet. Download a fresh template and fill it in.`,
+    );
+  }
+
+  const values = new Map<string, string>();
+  sheet.eachRow((row) => {
+    const field = norm(cellText(row, 1)).toLowerCase().replace(/\s+/g, " ");
+    const value = templateDateText(row.getCell(2).value);
+    if (!field || field === "field") return;
+    values.set(field, value);
+  });
+
+  const get = (aliases: string[]): string => {
+    for (const alias of aliases) {
+      const value = values.get(alias.toLowerCase());
+      if (value) return value;
+    }
+    return "";
+  };
+
+  const name = get(["semester name", "name"]);
+  const batch = get(["batch", "batch code"]).toUpperCase();
+  const academicYear = get(["academic year", "academic year (ay)"]);
+  const program = get(["program", "programme"]) || "B.Tech";
+
+  return {
+    id: deriveSemesterId({
+      explicitId: get(["semester id", "id"]),
+      name,
+      batch,
+    }),
+    name,
+    academicYear,
+    batch,
+    program,
+    registrationStart: get(["registration opens", "registration start"]),
+    registrationEnd: get(["registration closes", "registration end"]),
+    semesterStart: get(["semester starts", "semester start"]),
+    semesterEnd: get(["semester ends", "semester end"]),
+  };
+}
+
+function parseTemplateSubjectsSheet(
+  workbook: ExcelJS.Workbook,
+  semesterBatch: string,
+): SemesterTemplateSubject[] {
+  const sheet = templateSheet(workbook, TEMPLATE_SHEET_SUBJECTS);
+  if (!sheet) {
+    throw new Error(
+      `Workbook is missing the "${TEMPLATE_SHEET_SUBJECTS}" sheet. Download a fresh template and fill it in.`,
+    );
+  }
+
+  let headerRow = 1;
+  let headers = headerIndexMap(sheet.getRow(headerRow));
+  if (!headers.has("branch") || !headers.has("subject code")) {
+    let found = false;
+    sheet.eachRow((row, rowNumber) => {
+      if (found) return;
+      const probe = headerIndexMap(row);
+      if (probe.has("branch") && probe.has("subject code")) {
+        headerRow = rowNumber;
+        headers = probe;
+        found = true;
+      }
+    });
+    if (!found) {
+      throw new Error(
+        `The "${TEMPLATE_SHEET_SUBJECTS}" sheet needs a header row with Branch and Subject Code.`,
+      );
+    }
+  }
+
+  const rows: SemesterTemplateSubject[] = [];
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber <= headerRow) return;
+
+    const branch = canonicalBranch(
+      colByHeader(row, headers, ["branch", "department"]),
+    );
+    const academicYear = colByHeader(row, headers, [
+      "academic year",
+      "year",
+    ]).toUpperCase();
+    const batch =
+      colByHeader(row, headers, ["batch"]).toUpperCase() || semesterBatch;
+    const officialCode = normUpper(
+      colByHeader(row, headers, ["subject code", "official code", "code"]),
+    );
+    const subjectName = colByHeader(row, headers, ["subject name", "name"]);
+    const typeRaw = colByHeader(row, headers, ["type", "subject type"]);
+    const mode = colByHeader(row, headers, ["theory/lab/project", "mode"]);
+    const creditsRaw = colByHeader(row, headers, ["credits"]);
+    const credits = creditsRaw === "" ? 0 : Number(creditsRaw);
+    const delivery = colByHeader(row, headers, [
+      "regular/nptel/elective",
+      "delivery",
+    ]);
+    const electiveGroupCode = colByHeader(row, headers, [
+      "elective group",
+      "elective group code",
+    ]);
+    const electiveGroupName = colByHeader(row, headers, [
+      "elective group name",
+    ]);
+    const electiveLimitRaw = colByHeader(row, headers, ["elective limit"]);
+    const electiveLimit = Number(electiveLimitRaw || 0);
+    const mandatoryRaw = colByHeader(row, headers, [
+      "mandatory",
+      "mandatory (yes/no)",
+    ]);
+
+    const blank =
+      !branch &&
+      !academicYear &&
+      !officialCode &&
+      !subjectName &&
+      !typeRaw &&
+      !creditsRaw;
+    if (blank) return;
+
+    const inferred = templateSubjectKind(typeRaw, delivery);
+    rows.push({
+      branch,
+      academicYear,
+      batch,
+      officialCode,
+      subjectName,
+      subjectType: inferred.subjectType,
+      mode,
+      credits: Number.isFinite(credits) ? credits : 0,
+      delivery,
+      electiveGroupCode: electiveGroupCode || inferred.electiveGroupCode,
+      electiveGroupName: electiveGroupName || inferred.electiveGroupName,
+      electiveLimit: electiveLimit > 0 ? electiveLimit : inferred.electiveLimit,
+      isMandatory: parseTemplateMandatory(mandatoryRaw, inferred.isMandatory),
+      row: rowNumber,
+    });
+  });
+
+  return rows;
+}
+
+function parseTemplateGroupsSheet(
+  workbook: ExcelJS.Workbook,
+): SemesterTemplateGroup[] {
+  const sheet = templateSheet(workbook, TEMPLATE_SHEET_GROUPS);
+  if (!sheet) return [];
+
+  let headerRow = 1;
+  let headers = headerIndexMap(sheet.getRow(headerRow));
+  if (!headers.has("group code")) {
+    let found = false;
+    sheet.eachRow((row, rowNumber) => {
+      if (found) return;
+      const probe = headerIndexMap(row);
+      if (probe.has("group code")) {
+        headerRow = rowNumber;
+        headers = probe;
+        found = true;
+      }
+    });
+    if (!found) return [];
+  }
+
+  const groups: SemesterTemplateGroup[] = [];
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber <= headerRow) return;
+    const branch = canonicalBranch(
+      colByHeader(row, headers, ["branch", "department"]),
+    );
+    const academicYear = colByHeader(row, headers, [
+      "academic year",
+      "year",
+    ]).toUpperCase();
+    const groupCode = colByHeader(row, headers, [
+      "group code",
+      "elective group",
+      "elective group code",
+    ]).toUpperCase();
+    const groupName = colByHeader(row, headers, ["group name", "name"]);
+    const selectionLimitRaw = colByHeader(row, headers, [
+      "selection limit",
+      "elective limit",
+    ]);
+    const selectionLimit = Number(selectionLimitRaw || 0);
+    if (!branch && !groupCode && !groupName) return;
+    groups.push({
+      branch,
+      academicYear,
+      groupCode,
+      groupName,
+      selectionLimit: selectionLimit > 0 ? selectionLimit : 1,
+    });
+  });
+
+  return groups;
+}
+
+function mergeTemplateGroups(
+  subjects: SemesterTemplateSubject[],
+  groups: SemesterTemplateGroup[],
+): SemesterTemplateGroup[] {
+  const merged = new Map<string, SemesterTemplateGroup>();
+  for (const group of groups) {
+    const key = `${group.branch}|${group.groupCode}`;
+    if (group.branch && group.groupCode && !merged.has(key)) {
+      merged.set(key, group);
+    }
+  }
+  for (const subject of subjects) {
+    if (subject.isMandatory || !subject.electiveGroupCode) continue;
+    const branch = subject.branch || "ALL";
+    const key = `${branch}|${subject.electiveGroupCode}`;
+    const wildcardKey = `ALL|${subject.electiveGroupCode}`;
+    if (merged.has(key) || merged.has(wildcardKey)) continue;
+    merged.set(key, {
+      branch,
+      academicYear: subject.academicYear,
+      groupCode: subject.electiveGroupCode,
+      groupName: subject.electiveGroupName || subject.electiveGroupCode,
+      selectionLimit: subject.electiveLimit || 1,
+    });
+  }
+  return [...merged.values()];
+}
+
+export async function parseSemesterTemplateWorkbook(
+  buffer: Buffer,
+): Promise<ParsedSemesterTemplate> {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer as any);
+
+  const semester = parseTemplateSemesterSheet(workbook);
+  const subjects = parseTemplateSubjectsSheet(workbook, semester.batch);
+  const electiveGroups = mergeTemplateGroups(
+    subjects,
+    parseTemplateGroupsSheet(workbook),
+  );
+
+  return { semester, subjects, electiveGroups };
+}
+
+export function validateSemesterTemplate(
+  parsed: ParsedSemesterTemplate,
+): SemesterTemplateError[] {
+  const errors: SemesterTemplateError[] = [];
+  const { semester, subjects, electiveGroups } = parsed;
+
+  if (!semester.name) {
+    errors.push({
+      sheet: TEMPLATE_SHEET_SEMESTER,
+      message: "Semester Name is required.",
+    });
+  }
+  if (!semester.academicYear) {
+    errors.push({
+      sheet: TEMPLATE_SHEET_SEMESTER,
+      message: "Academic Year is required, for example AY 2026-27.",
+    });
+  }
+  if (!semester.batch) {
+    errors.push({
+      sheet: TEMPLATE_SHEET_SEMESTER,
+      message: "Batch is required, for example O24.",
+    });
+  } else if (!/^[A-Z]\d{2}$/.test(semester.batch)) {
+    errors.push({
+      sheet: TEMPLATE_SHEET_SEMESTER,
+      message: `Batch "${semester.batch}" is not valid. Use a value like O21, O22, O23, or O24.`,
+    });
+  }
+  if (!semester.id) {
+    errors.push({
+      sheet: TEMPLATE_SHEET_SEMESTER,
+      message: "Semester ID could not be derived. Add a Semester ID or name.",
+    });
+  }
+
+  const datePairs: Array<[string, string, string]> = [
+    ["Registration Opens", semester.registrationStart, "Registration Closes"],
+    ["Semester Starts", semester.semesterStart, "Semester Ends"],
+  ];
+  for (const [startLabel, startRaw, endLabel] of datePairs) {
+    if (!startRaw) continue;
+    const endRaw =
+      startLabel === "Registration Opens"
+        ? semester.registrationEnd
+        : semester.semesterEnd;
+    if (!endRaw) continue;
+    const start = parseTemplateDate(startRaw);
+    const end = parseTemplateDate(endRaw);
+    if (!start) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SEMESTER,
+        message: `${startLabel} is not a valid date.`,
+      });
+      continue;
+    }
+    if (!end) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SEMESTER,
+        message: `${endLabel} is not a valid date.`,
+      });
+      continue;
+    }
+    if (start.getTime() > end.getTime()) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SEMESTER,
+        message: `${startLabel} cannot be after ${endLabel}.`,
+      });
+    }
+  }
+
+  if (!subjects.length) {
+    errors.push({
+      sheet: TEMPLATE_SHEET_SUBJECTS,
+      message: "Add at least one subject row.",
+    });
+  }
+
+  const seenSubjects = new Map<string, number>();
+  for (const subject of subjects) {
+    const row = subject.row;
+    if (!subject.branch) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Branch is required.`,
+      });
+    } else if (subject.branch === "ALL") {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Use the student's branch for subject allocations. "ALL" is only valid on elective groups.`,
+      });
+    }
+    if (!/^E[1-4]$/.test(subject.academicYear)) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Academic Year must be E1, E2, E3, or E4 (got "${subject.academicYear}").`,
+      });
+    }
+    if (!subject.batch) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Batch is required.`,
+      });
+    } else if (!/^[A-Z]\d{2}$/.test(subject.batch)) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Batch must look like O23 (got "${subject.batch}").`,
+      });
+    } else if (
+      semester.batch &&
+      subject.batch.toUpperCase() !== semester.batch.toUpperCase()
+    ) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: batch ${subject.batch} does not match this semester's batch ${semester.batch}.`,
+      });
+    }
+    if (!subject.officialCode) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Subject Code is required.`,
+      });
+    }
+    if (!subject.subjectName) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Subject Name is required.`,
+      });
+    }
+    if (
+      !Number.isFinite(subject.credits) ||
+      subject.credits < 0 ||
+      subject.credits > 30
+    ) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Credits must be between 0 and 30.`,
+      });
+    }
+    if (!subject.isMandatory && !subject.electiveGroupCode) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: Optional or elective subjects need an Elective Group.`,
+      });
+    }
+
+    const key = `${subject.branch}|${subject.academicYear}|${subject.batch}|${subject.officialCode}|${normalizeLoose(subject.subjectName)}`;
+    if (seenSubjects.has(key)) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_SUBJECTS,
+        row,
+        message: `Row ${row}: duplicate subject "${subject.officialCode} - ${subject.subjectName}" (also at row ${seenSubjects.get(key)}).`,
+      });
+    } else {
+      seenSubjects.set(key, row);
+    }
+  }
+
+  const seenGroups = new Map<string, number>();
+  electiveGroups.forEach((group) => {
+    if (!group.branch) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_GROUPS,
+        message: `Elective group "${group.groupCode || "(blank)"}" is missing a Branch.`,
+      });
+    }
+    if (!group.groupCode) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_GROUPS,
+        message: `Elective group "${group.groupName || "(blank)"}" is missing a Group Code.`,
+      });
+    }
+    if (!group.groupName) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_GROUPS,
+        message: `Elective group "${group.groupCode || "(blank)"}" is missing a Group Name.`,
+      });
+    }
+    if (!Number.isFinite(group.selectionLimit) || group.selectionLimit < 1) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_GROUPS,
+        message: `Elective group "${group.groupCode || "(blank)"}" needs a Selection Limit of at least 1.`,
+      });
+    }
+    const key = `${group.branch}|${group.groupCode}`;
+    if (seenGroups.has(key)) {
+      errors.push({
+        sheet: TEMPLATE_SHEET_GROUPS,
+        message: `Duplicate elective group "${group.groupCode}" for ${group.branch}.`,
+      });
+    } else {
+      seenGroups.set(key, 1);
+    }
+  });
+
+  return errors;
+}
+
+export async function createSemesterFromTemplate(
+  parsed: ParsedSemesterTemplate,
+): Promise<{
+  semester: any;
+  subjectsAdded: number;
+  electiveGroupsAdded: number;
+}> {
+  const errors = validateSemesterTemplate(parsed);
+  if (errors.length > 0) {
+    throw new Error(
+      `Semester template has ${errors.length} validation issue${errors.length === 1 ? "" : "s"}.`,
+    );
+  }
+  const { semester, subjects, electiveGroups } = parsed;
+  const catalogSemesterLabel = `${semester.name} ${semester.id}`;
+
+  return prisma.$transaction(
+    async (tx) => {
+      const created = await tx.academicSemester.create({
+        data: {
+          id: semester.id,
+          name: semester.name,
+          status: "DRAFT",
+          academicYear: semester.academicYear || null,
+          batch: semester.batch || null,
+          program: semester.program || "B.Tech",
+          registrationStart: parseTemplateDate(semester.registrationStart),
+          registrationEnd: parseTemplateDate(semester.registrationEnd),
+          semesterStart: parseTemplateDate(semester.semesterStart),
+          semesterEnd: parseTemplateDate(semester.semesterEnd),
+        } as any,
+      });
+
+      let electiveGroupsAdded = 0;
+      for (const group of electiveGroups) {
+        await tx.electiveGroup.upsert({
+          where: {
+            semesterId_branch_groupCode: {
+              semesterId: created.id,
+              branch: group.branch,
+              groupCode: group.groupCode,
+            },
+          },
+          update: {
+            academicYear: group.academicYear,
+            groupName: group.groupName,
+            selectionLimit: group.selectionLimit,
+          },
+          create: {
+            semesterId: created.id,
+            branch: group.branch,
+            academicYear: group.academicYear,
+            groupCode: group.groupCode,
+            groupName: group.groupName,
+            selectionLimit: group.selectionLimit,
+          },
+        });
+        electiveGroupsAdded++;
+      }
+
+      let subjectsAdded = 0;
+      for (const row of subjects) {
+        const code = internalSubjectCode({
+          semesterId: created.id,
+          branch: row.branch,
+          academicYear: row.academicYear,
+          batch: row.batch,
+          officialCode: row.officialCode,
+          subjectName: row.subjectName,
+        });
+
+        const subject = await tx.subject.upsert({
+          where: { code },
+          update: {
+            name: row.subjectName,
+            credits: row.credits,
+            department: row.branch,
+            semester: canonicalSubjectSemester(
+              row.academicYear,
+              catalogSemesterLabel,
+            ),
+          },
+          create: {
+            id: code,
+            code,
+            name: row.subjectName,
+            credits: row.credits,
+            department: row.branch,
+            semester: canonicalSubjectSemester(
+              row.academicYear,
+              catalogSemesterLabel,
+            ),
+          },
+        });
+
+        await tx.branchAllocation.upsert({
+          where: {
+            branch_subjectId_semesterId: {
+              branch: row.branch,
+              subjectId: subject.id,
+              semesterId: created.id,
+            },
+          },
+          update: {
+            academicYear: row.academicYear,
+            batch: row.batch,
+            customCode: row.officialCode,
+            customName: row.subjectName,
+            customCredits: integerCreditOverride(row.credits),
+            subjectType: row.subjectType,
+            isMandatory: row.isMandatory,
+            electiveGroupId: row.isMandatory ? "" : row.electiveGroupCode || "",
+            electiveGroupName: row.isMandatory
+              ? ""
+              : row.electiveGroupName || "",
+            electiveLimit: row.isMandatory ? 1 : row.electiveLimit || 1,
+            status: "DEAN_PENDING",
+            isApproved: false,
+          },
+          create: {
+            branch: row.branch,
+            academicYear: row.academicYear,
+            batch: row.batch,
+            subjectId: subject.id,
+            semesterId: created.id,
+            customCode: row.officialCode,
+            customName: row.subjectName,
+            customCredits: integerCreditOverride(row.credits),
+            subjectType: row.subjectType,
+            isMandatory: row.isMandatory,
+            electiveGroupId: row.isMandatory ? "" : row.electiveGroupCode || "",
+            electiveGroupName: row.isMandatory
+              ? ""
+              : row.electiveGroupName || "",
+            electiveLimit: row.isMandatory ? 1 : row.electiveLimit || 1,
+            status: "DEAN_PENDING",
+            isApproved: false,
+          },
+        });
+        subjectsAdded++;
+      }
+
+      return { semester: created, subjectsAdded, electiveGroupsAdded };
+    },
+    { timeout: 60000, maxWait: 10000 },
+  );
+}
+
+export async function buildSemesterTemplateWorkbook(): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "UniZ";
+  workbook.created = new Date();
+
+  const instructions = workbook.addWorksheet("Instructions", {
+    properties: { defaultRowHeight: 20 },
+  });
+  instructions.columns = [{ width: 110 }];
+  const instructionRows = [
+    "Semester creation template",
+    "",
+    "1. The Semester sheet comes pre-filled with sample values (ID, Name, Academic Year, Batch, dates). Overwrite every Value cell with your real semester's details before uploading.",
+    "2. Add one row per subject on the Subjects sheet. Use the official academic subject code.",
+    "3. Type can be Core, Professional Elective, Open Elective, or PE. Set Mandatory to Yes or No.",
+    "4. Add elective groups on the Elective Groups sheet. Groups referenced by a subject are created automatically if omitted.",
+    "5. Delete or ignore the Example sheet. Only the Semester, Subjects, and Elective Groups sheets are read.",
+    "6. Save as .xlsx, then upload it from Create semester. Review the preview and create the semester as a draft.",
+    "7. The upload creates the semester, subjects, and elective groups only. It never enrolls students.",
+    "8. After creating the draft, use Submit to Dean on the semester card to start Dean and HOD approval.",
+  ];
+  instructionRows.forEach((text, index) => {
+    const row = instructions.addRow([text]);
+    if (index === 0) row.font = { bold: true, size: 14 };
+  });
+  instructions.getColumn(1).alignment = {
+    vertical: "middle",
+    wrapText: true,
+  };
+
+  const semesterSheet = workbook.addWorksheet(TEMPLATE_SHEET_SEMESTER);
+  semesterSheet.columns = [
+    { header: "Field", key: "field", width: 28 },
+    { header: "Value", key: "value", width: 38 },
+    { header: "Example", key: "example", width: 42 },
+  ];
+  const semesterFields = [
+    [
+      "Semester ID",
+      "O24-E1-SEM-1",
+      "Optional; derived from Name + Batch if left blank",
+    ],
+    ["Semester Name", "O24 · E1 · SEM-1 (AY 2026-27)", "Required"],
+    ["Academic Year", "AY 2026-27", "Required, e.g. AY 2026-27"],
+    ["Batch", "O24", "Required, e.g. O21, O22, O23, O24"],
+    ["Program", "B.Tech", "B.Tech"],
+    ["Registration Opens", "2027-01-04 09:00", "YYYY-MM-DD HH:mm"],
+    ["Registration Closes", "2027-01-10 18:00", "YYYY-MM-DD HH:mm"],
+    ["Semester Starts", "2027-01-12", "YYYY-MM-DD"],
+    ["Semester Ends", "2027-05-08", "YYYY-MM-DD"],
+  ];
+  semesterFields.forEach(([field, value, example]) =>
+    semesterSheet.addRow({ field, value, example }),
+  );
+  for (let rowIndex = 2; rowIndex <= semesterFields.length + 1; rowIndex++) {
+    semesterSheet.getCell(rowIndex, 2).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFFFF7D6" },
+    };
+  }
+
+  const subjectHeaders = [
+    "Branch",
+    "Academic Year",
+    "Batch",
+    "Subject Code",
+    "Subject Name",
+    "Type",
+    "Theory/Lab/Project",
+    "Credits",
+    "Regular/NPTEL/Elective",
+    "Elective Group",
+    "Elective Group Name",
+    "Elective Limit",
+    "Mandatory",
+  ];
+  const subjectWidths = [12, 14, 10, 18, 46, 24, 20, 10, 24, 20, 32, 14, 12];
+
+  const subjectsSheet = workbook.addWorksheet(TEMPLATE_SHEET_SUBJECTS);
+  subjectsSheet.addRow(subjectHeaders);
+  subjectsSheet.columns.forEach((column, index) => {
+    column.width = subjectWidths[index] || 16;
+  });
+
+  const groupsSheet = workbook.addWorksheet(TEMPLATE_SHEET_GROUPS);
+  groupsSheet.addRow([
+    "Branch",
+    "Academic Year",
+    "Group Code",
+    "Group Name",
+    "Selection Limit",
+  ]);
+  [12, 14, 20, 40, 16].forEach((width, index) => {
+    groupsSheet.getColumn(index + 1).width = width;
+  });
+
+  const example = workbook.addWorksheet("Example");
+  example.addRow(subjectHeaders);
+  subjectWidths.forEach((width, index) => {
+    example.getColumn(index + 1).width = width;
+  });
+  example.addRow([
+    "CSE",
+    "E1",
+    "O24",
+    "24CS1101",
+    "Programming for Problem Solving",
+    "Core",
+    "Theory",
+    4,
+    "Regular",
+    "",
+    "",
+    "",
+    "Yes",
+  ]);
+  example.addRow([
+    "CSE",
+    "E1",
+    "O24",
+    "24CS1102",
+    "Programming for Problem Solving Lab",
+    "Core",
+    "Lab",
+    2,
+    "Regular",
+    "",
+    "",
+    "",
+    "Yes",
+  ]);
+  example.addRow([
+    "CSE",
+    "E1",
+    "O24",
+    "24CS11XX",
+    "Python Programming (NPTEL)",
+    "Professional Elective",
+    "Theory",
+    3,
+    "NPTEL/Elective-1",
+    "ELECTIVE-1",
+    "Professional Elective 1",
+    1,
+    "No",
+  ]);
+  example.addRow([
+    "CSE",
+    "E1",
+    "O24",
+    "24CS11XX",
+    "Introduction to Internet of Things (NPTEL)",
+    "Professional Elective",
+    "Theory",
+    3,
+    "NPTEL/Elective-1",
+    "ELECTIVE-1",
+    "Professional Elective 1",
+    1,
+    "No",
+  ]);
+  example.addRow([
+    "CSE",
+    "E1",
+    "O24",
+    "24PE1101",
+    "Physical Education",
+    "PE",
+    "Activity",
+    1,
+    "Regular",
+    "PE",
+    "Physical / Activity",
+    1,
+    "No",
+  ]);
+
+  const exampleGroups = workbook.addWorksheet("Example Elective Groups");
+  exampleGroups.addRow([
+    "Branch",
+    "Academic Year",
+    "Group Code",
+    "Group Name",
+    "Selection Limit",
+  ]);
+  [12, 14, 20, 40, 16].forEach((width, index) => {
+    exampleGroups.getColumn(index + 1).width = width;
+  });
+  exampleGroups.addRow([
+    "CSE",
+    "E1",
+    "ELECTIVE-1",
+    "Professional Elective 1",
+    1,
+  ]);
+  exampleGroups.addRow(["CSE", "E1", "PE", "Physical / Activity", 1]);
+
+  for (const sheet of [
+    semesterSheet,
+    subjectsSheet,
+    groupsSheet,
+    example,
+    exampleGroups,
+  ]) {
+    const header = sheet.getRow(1);
+    header.font = { bold: true };
+    header.alignment = { vertical: "middle" };
+    header.eachCell((cell) => {
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFE8EEF7" },
+      };
+    });
+    sheet.views = [{ state: "frozen", ySplit: 1 }];
+  }
+  semesterSheet.getRow(1).font = { bold: true };
+
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

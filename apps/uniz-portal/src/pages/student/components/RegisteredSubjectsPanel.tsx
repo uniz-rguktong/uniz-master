@@ -5,6 +5,7 @@ import { DOWNLOAD_REGISTRATION } from "@/api/endpoints";
 import { Button } from "@/components/Button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RecordList, RecordRow } from "@/components/ui/record-list";
 import { Table, type TableColumn } from "@/components/ui/table";
 
 export type RegisteredSubjectRow = {
@@ -37,10 +38,14 @@ export default function RegisteredSubjectsPanel({
   semester,
   subjects,
   compact = false,
+  emptyTitle = "No registered subjects yet",
+  emptyBody,
 }: {
   semester: SemesterInfo | null;
   subjects: RegisteredSubjectRow[];
   compact?: boolean;
+  emptyTitle?: string;
+  emptyBody?: string;
 }) {
   if (!semester) {
     return (
@@ -62,7 +67,9 @@ export default function RegisteredSubjectsPanel({
       header: "Code",
       meta: true,
       cell: (row) => (
-        <span className="font-sans tabular-nums">{row.subject?.code || "—"}</span>
+        <span className="font-sans tabular-nums">
+          {row.subject?.code || "—"}
+        </span>
       ),
     },
     {
@@ -113,8 +120,10 @@ export default function RegisteredSubjectsPanel({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge tone="neutral">{formatStatus(semester.status)}</Badge>
             <span className="text-small text-text-2">
-              <span className="font-sans tabular-nums">{subjects.length}</span> subjects ·{" "}
-              <span className="font-sans tabular-nums">{totalCredits}</span> credits
+              <span className="font-sans tabular-nums">{subjects.length}</span>{" "}
+              subjects ·{" "}
+              <span className="font-sans tabular-nums">{totalCredits}</span>{" "}
+              credits
             </span>
           </div>
         </div>
@@ -139,11 +148,38 @@ export default function RegisteredSubjectsPanel({
 
       {subjects.length === 0 ? (
         <EmptyState
-          title="No registered subjects yet"
-          body={`You have not completed registration for ${semester.name}. Use the Register tab when enrollment is open.`}
+          title={emptyTitle}
+          body={
+            emptyBody ||
+            `You have not completed registration for ${semester.name}. Use the Register tab when enrollment is open.`
+          }
         />
       ) : (
-        <Table columns={columns} rows={subjects} getRowId={(row) => row.id} />
+        <>
+          <div className="overflow-hidden rounded-lg border border-border bg-surface sm:hidden">
+            <RecordList>
+              {subjects.map((row) => (
+                <RecordRow
+                  key={row.id}
+                  title={row.subject?.name || "—"}
+                  sub={row.subject?.code || undefined}
+                  value={
+                    row.subject?.credits != null
+                      ? `${Number(row.subject.credits)} cr`
+                      : "—"
+                  }
+                />
+              ))}
+            </RecordList>
+          </div>
+          <div className="hidden sm:block">
+            <Table
+              columns={columns}
+              rows={subjects}
+              getRowId={(row) => row.id}
+            />
+          </div>
+        </>
       )}
 
       {!compact && subjects.length > 0 && (

@@ -5,7 +5,7 @@ description: "Web push, inbox, and email — mail service folded here. apps/uniz
 
 ## Role
 
-Campus communications: browser push subscriptions, in-app inbox, and SMTP/SES email (`MAIL_SERVICE_URL` points here).
+Campus communications: browser push subscriptions, in-app inbox, and AWS SES email (`MAIL_SERVICE_URL` points here).
 
 | | |
 |--|--|
@@ -62,6 +62,6 @@ Results and attendance stay suppressed unless `ENABLE_RESULT_EMAILS=true`. Outpa
 
 ## Env
 
-`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `EMAIL_USER` / pool, `AWS_*` (SES optional), `FORCE_GMAIL`, `DATABASE_URL` / `NOTIFICATION_DATABASE_URL`, `REDIS_URL`, `INTERNAL_SECRET`, `JWT_SECURITY_KEY`.
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `AWS_*` and `SES_FROM_EMAIL` (AWS SES is the only mail provider; production fails at startup without credentials, local dev logs emails to the console), `DATABASE_URL` / `NOTIFICATION_DATABASE_URL`, `REDIS_URL`, `INTERNAL_SECRET`, `JWT_SECURITY_KEY`.
 
 Do **not** fold this into user-service casually — mail/push failure modes should stay isolated from profile reads.

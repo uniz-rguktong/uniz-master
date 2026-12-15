@@ -7,6 +7,9 @@ const {
   isPasswordChangeExempt,
   encodeCredentialStatus,
   decodeCredentialStatus,
+  sessionRevocationKey,
+  sessionRevocationTtlSeconds,
+  rejectRevokedSession,
   PASSWORD_CHANGE_REQUIRED,
   AUTH_TOKEN_REVOKED,
 } = require("../dist/session-gate.js");
@@ -109,5 +112,31 @@ describe("session gate", () => {
       tokenVersion: 4,
       mustChangePassword: true,
     });
+  });
+
+  it("rejects only sessions whose jti is marked revoked", () => {
+    assert.equal(rejectRevokedSession("jti-1", false), null);
+    assert.equal(rejectRevokedSession(undefined, true), null);
+    const rejection = rejectRevokedSession("jti-1", true);
+    assert.equal(rejection.status, 401);
+    assert.equal(rejection.code, AUTH_TOKEN_REVOKED);
+  });
+
+  it("keys the revocation marker by jti", () => {
+    assert.equal(
+      sessionRevocationKey("abc-123"),
+      "auth:session:revoked:abc-123",
+    );
+    assert.equal(
+      sessionRevocationKey("  abc-123  "),
+      "auth:session:revoked:abc-123",
+    );
+  });
+
+  it("expires the revocation marker with the token", () => {
+    const now = 1_700_000_000_000;
+    assert.equal(sessionRevocationTtlSeconds(1_700_003_600, now), 3600);
+    assert.equal(sessionRevocationTtlSeconds(1_699_999_000, now), 0);
+    assert.equal(sessionRevocationTtlSeconds(undefined, now), 0);
   });
 });

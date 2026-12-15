@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SSH_HOST="${SSH_HOST:-root@76.13.241.174}"
+SSH_HOST="${SSH_HOST:?Set SSH_HOST, for example root@your-vps-host}"
 DEPLOYMENT="${DEPLOYMENT:-uniz-gateway-api}"
 HPA="${HPA:-uniz-gateway-api-hpa}"
 APP_LABEL="${APP_LABEL:-app=uniz-gateway-api}"

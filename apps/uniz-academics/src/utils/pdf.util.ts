@@ -10,6 +10,9 @@ export interface ResultData {
   campus: string;
   semesterId: string;
   resultType?: "REGULAR" | "REMEDIAL";
+  sgpa?: number;
+  cgpa?: number;
+  totalCredits?: number;
   attempts: {
     label: string;
     grades: {
@@ -107,6 +110,17 @@ const cleanSubjectName = (name: string) => {
   return name.replace(/\s*\([\w-]+\)$/, "").trim();
 };
 
+const formatSemesterLabel = (semesterId: string) => {
+  const cleaned = semesterId.replace(/^[A-Z]+\d+-/i, "");
+  const semester = /SEM-?(\d+)$/i.exec(cleaned);
+  if (!semester) return cleaned.replace(/-/g, " ");
+  const year = cleaned
+    .replace(/-?SEM-?\d+$/i, "")
+    .replace(/-/g, " ")
+    .trim();
+  return year ? `${year} / Semester ${semester[1]}` : cleaned;
+};
+
 export const generateResultPdf = async (data: ResultData): Promise<Buffer> => {
   const { name, username, branch, semesterId, campus, resultType } = data;
   const isRegularReport = resultType === "REGULAR";
@@ -116,11 +130,10 @@ export const generateResultPdf = async (data: ResultData): Promise<Buffer> => {
 
   let totalCredits = 0;
   let earnedPoints = 0;
-  // Calculate SGPA across all attempts? Usually only the latest attempts count for GPA if they replaced failures.
-  // But for the report summary, we'll show the summary based on the "Regular" attempt or the "Latest" state.
   const flatGrades = data.attempts.flatMap((a) => a.grades);
 
-  // To keep it simple, we'll use the flat grades count for summary
+  // Fallback for callers that do not pre-compute the summary (for example a
+  // future report that only passes attempts).
   flatGrades.forEach((g) => {
     const credit = Number(g.subject.credits);
     if (credit > 0) {
@@ -128,8 +141,16 @@ export const generateResultPdf = async (data: ResultData): Promise<Buffer> => {
       earnedPoints += credit * Number(g.grade || 0);
     }
   });
-  const sgpa =
+  const computedSgpa =
     totalCredits > 0 ? (earnedPoints / totalCredits).toFixed(2) : "0.00";
+  const sgpa =
+    data.sgpa != null ? Number(data.sgpa).toFixed(2) : computedSgpa;
+  const cgpa =
+    data.cgpa != null ? Number(data.cgpa).toFixed(2) : sgpa;
+  const credits =
+    data.totalCredits != null
+      ? Number(data.totalCredits).toFixed(1)
+      : totalCredits.toFixed(1);
 
   const getGradeLetter = (point: number) => {
     if (point >= 10) return "EX";
@@ -350,24 +371,42 @@ export const generateResultPdf = async (data: ResultData): Promise<Buffer> => {
       doc.moveDown(1);
     }
 
-    // 6. SGPA Summary
+    // 6. SGPA / CGPA summary
     doc.moveDown(3);
-    const boxW = 160;
-    const boxX = PAGE_MARGIN + usableWidth - boxW;
-    const boxY = doc.y;
+    if (doc.y > height - 190) {
+      doc.addPage();
+      doc.y = PAGE_MARGIN;
+    }
 
-    doc
-      .rect(boxX, boxY, boxW, 50)
-      .lineWidth(1.5)
-      .strokeColor(PRIMARY_MAROON)
-      .stroke();
-    doc.rect(boxX + 1, boxY + 1, boxW - 2, 20).fill(HEADER_TINT);
-    doc
-      .fontSize(8.5)
-      .font("Helvetica-Bold")
-      .fillColor(PRIMARY_MAROON)
-      .text("ACADEMIC PERFORMANCE", boxX + 10, boxY + 7);
-    doc.fontSize(14).text(`SGPA: ${sgpa}`, boxX + 10, boxY + 28);
+    const boxW = 130;
+    const boxH = 56;
+    const boxGap = 10;
+    const boxY = doc.y;
+    const creditsX = PAGE_MARGIN + usableWidth - boxW;
+    const cgpaX = creditsX - boxW - boxGap;
+    const sgpaX = cgpaX - boxW - boxGap;
+
+    const drawSummaryBox = (label: string, value: string, x: number) => {
+      doc
+        .rect(x, boxY, boxW, boxH)
+        .lineWidth(1)
+        .strokeColor(PRIMARY_MAROON)
+        .stroke();
+      doc.rect(x + 1, boxY + 1, boxW - 2, 18).fill(HEADER_TINT);
+      doc
+        .fontSize(8)
+        .font("Helvetica-Bold")
+        .fillColor(PRIMARY_MAROON)
+        .text(label, x + 10, boxY + 6, { width: boxW - 20 });
+      doc
+        .fontSize(16)
+        .fillColor("#000000")
+        .text(value, x + 10, boxY + 27, { width: boxW - 20 });
+    };
+
+    drawSummaryBox("SGPA", sgpa, sgpaX);
+    drawSummaryBox("CGPA", cgpa, cgpaX);
+    drawSummaryBox("CREDITS", credits, creditsX);
 
     // 7. Footer
     const footerY = height - 100;

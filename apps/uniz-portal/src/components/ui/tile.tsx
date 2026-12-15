@@ -27,7 +27,9 @@ export function Tile({
   const body = (
     <>
       <Icon icon={icon} size={28} className="text-accent" />
-      <p className="mt-[18px] text-[17px] font-semibold leading-6 text-head">{label}</p>
+      <p className="mt-[18px] text-[17px] font-semibold leading-6 text-head">
+        {label}
+      </p>
       <p className="mt-2 text-dense leading-[21px] text-text-2">{line}</p>
       <span className="mt-auto inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-strong text-head">
         <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
@@ -68,16 +70,34 @@ export function StatTile({
   icon?: LucideIcon;
 }) {
   const statusClass =
-    status === "success" ? "text-success" : status === "warning" ? "text-warning" : status === "error" ? "text-error" : "text-text-2";
+    status === "success"
+      ? "text-success"
+      : status === "warning"
+        ? "text-warning"
+        : status === "error"
+          ? "text-error"
+          : "text-text-2";
   return (
-    <div className={cn("flex min-h-[148px] flex-col rounded-lg border border-border bg-tile p-6", className)}>
+    <div
+      className={cn(
+        "flex min-h-[104px] flex-col rounded-lg border border-border bg-tile p-4 min-[821px]:min-h-[148px] min-[821px]:p-6",
+        className,
+      )}
+    >
       <p className="text-dense leading-5 text-text-2">{label}</p>
-      <p className="mt-3 font-sans text-[28px] font-semibold leading-9 tracking-[-0.01em] text-head tabular-nums">
+      <p className="mt-2 font-sans text-[24px] font-semibold leading-8 tracking-[-0.01em] text-head tabular-nums min-[821px]:mt-3 min-[821px]:text-[28px] min-[821px]:leading-9">
         {value}
       </p>
       {line ? (
-        <p className={cn("mt-3 flex items-center gap-1.5 text-dense leading-5", statusClass)}>
-          {status && icon ? <Icon icon={icon} size={16} className={statusClass} /> : null}
+        <p
+          className={cn(
+            "mt-1.5 flex items-center gap-1.5 text-small leading-[18px] min-[821px]:mt-3 min-[821px]:text-dense min-[821px]:leading-5",
+            statusClass,
+          )}
+        >
+          {status && icon ? (
+            <Icon icon={icon} size={16} className={statusClass} />
+          ) : null}
           {line}
         </p>
       ) : null}

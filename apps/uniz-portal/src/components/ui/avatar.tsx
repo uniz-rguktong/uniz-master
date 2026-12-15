@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const sizes = {
@@ -33,7 +34,12 @@ export function Avatar({
   size?: AvatarSize;
   className?: string;
 }) {
+  const [imageFailed, setImageFailed] = useState(false);
   const letters = initials(name || alt);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [src]);
   return (
     <span
       className={cn(
@@ -42,8 +48,13 @@ export function Avatar({
         className,
       )}
     >
-      {src ? (
-        <img src={src} alt={alt} className="h-full w-full object-cover" />
+      {src && !imageFailed ? (
+        <img
+          src={src}
+          alt={alt}
+          className="h-full w-full object-cover"
+          onError={() => setImageFailed(true)}
+        />
       ) : (
         <span aria-hidden={alt ? true : undefined}>{letters}</span>
       )}

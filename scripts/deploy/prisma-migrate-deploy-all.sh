@@ -51,7 +51,7 @@ PRISMA="npx --yes prisma@${PRISMA_VERSION}"
 # Vault URLs may still use the VPS public IP — rewrite for local migrate.
 rewrite_db_url_localhost() {
   local url="$1"
-  local public_ip="${VPS_IP:-76.13.241.174}"
+  local public_ip="${VPS_IP:?Set VPS_IP to the VPS public address}"
   url="${url//@${public_ip}:/@127.0.0.1:}"
   url="${url//@${public_ip}/@127.0.0.1}"
   # Also catch bare host= form if present
@@ -145,6 +145,19 @@ migrate_one() {
 
     $PRISMA migrate deploy
     echo "[Prisma] $app OK (after baseline)"
+    return 0
+  fi
+
+  # PostgreSQL rejected the first production attempt of the attendance
+  # normalization migration because random() promoted the expression to
+  # double precision. The migration is transactional, so roll back that
+  # failed attempt and retry the corrected SQL on the next deploy.
+  if echo "$out" | grep -q "20261211170000_normalize_attendance_percentages" &&
+    (echo "$out" | grep -q "round(double precision, integer)" || echo "$out" | grep -q "P3009"); then
+    echo "[Prisma] $app: recovering failed attendance normalization migration..."
+    $PRISMA migrate resolve --rolled-back 20261211170000_normalize_attendance_percentages
+    $PRISMA migrate deploy
+    echo "[Prisma] $app OK (after failed migration recovery)"
     return 0
   fi
 

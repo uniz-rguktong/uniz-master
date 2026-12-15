@@ -11,6 +11,8 @@ import { CheckCircle, AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
+import { Tabs } from "@/components/ui/tabs";
+import { AccountSecurity } from "@/components/security/AccountSecurity";
 
 interface ResetPasswordResponse {
   success: boolean;
@@ -22,6 +24,7 @@ const sectionTitleClass =
 
 export default function Settings() {
   useIsAuth();
+  const [tab, setTab] = useState<"password" | "security">("password");
   const [oldPassword, setOldPassword] = useState("");
   const [password, setPassword] = useState("");
   const [repassword, setRePassword] = useState("");
@@ -149,10 +152,10 @@ export default function Settings() {
 
   return (
     <div className="min-h-screen bg-bg px-4 py-8">
-      <div className="mx-auto w-full max-w-[640px]">
+      <div className="mx-auto w-full max-w-[900px]">
         <PageHeader
-          title="Reset password"
-          meta="Enhance your account security with a strong password."
+          title="Settings"
+          meta="Password and account security."
           action={
             <Button variant="outline" onClick={() => navigateTo("/admin")}>
               Back
@@ -160,7 +163,24 @@ export default function Settings() {
           }
         />
 
-        <div className="space-y-8">
+        <Tabs
+          label="Account settings"
+          tabs={[
+            { id: "password", label: "Password" },
+            { id: "security", label: "Security" },
+          ]}
+          value={tab}
+          onChange={(id) => setTab(id === "security" ? "security" : "password")}
+          className="mb-8"
+        />
+
+        {tab === "security" ? <AccountSecurity /> : null}
+
+        <div
+          className={
+            tab === "security" ? "hidden" : "max-w-[640px] space-y-8"
+          }
+        >
           <section className="space-y-4">
             <h2 className={sectionTitleClass}>Credentials</h2>
             <Input

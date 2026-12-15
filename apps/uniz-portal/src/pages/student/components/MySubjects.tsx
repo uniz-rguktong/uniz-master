@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { apiClient } from "../../../api/apiClient";
-import { GET_AVAILABLE_SUBJECTS, GET_CURRENT_SUBJECTS } from "../../../api/endpoints";
+import {
+  GET_AVAILABLE_SUBJECTS,
+  GET_CURRENT_SUBJECTS,
+} from "../../../api/endpoints";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/tabs";
@@ -18,6 +21,7 @@ interface Semester {
 interface CurrentSubjectsResponse {
   semester: Semester | null;
   subjects: RegisteredSubjectRow[];
+  semesters?: Array<Semester & { subjects: RegisteredSubjectRow[] }>;
   alreadyRegistered?: boolean;
 }
 
@@ -57,10 +61,15 @@ export default function MySubjects({
         (current?.subjects?.length ?? 0) > 0 ||
         current?.alreadyRegistered ||
         available?.alreadyRegistered;
+      const nextRegistrationOpen = available?.isOpen ?? false;
 
       setData(current);
-      setRegistrationOpen(available?.isOpen ?? false);
-      setActiveTab(registered ? "subjects" : "register");
+      setRegistrationOpen(nextRegistrationOpen);
+      // When registration is not open, show the semester history (with the
+      // upcoming semester marked "Yet to come") instead of an empty tab.
+      setActiveTab(
+        registered || !nextRegistrationOpen ? "subjects" : "register",
+      );
     } catch (err) {
       console.error("Failed to fetch subjects:", err);
     } finally {
@@ -74,6 +83,7 @@ export default function MySubjects({
 
   const hasRegistered = (data?.subjects?.length ?? 0) > 0;
   const showRegisterTab = !hasRegistered && registrationOpen;
+  const semesterHistory = data?.semesters || [];
 
   if (loading) {
     return (
@@ -107,10 +117,30 @@ export default function MySubjects({
       />
 
       {activeTab === "subjects" ? (
-        <RegisteredSubjectsPanel
-          semester={data?.semester ?? null}
-          subjects={data?.subjects ?? []}
-        />
+        <div className="space-y-10">
+          {semesterHistory.length > 0 ? (
+            semesterHistory.map((semester, index) => (
+              <RegisteredSubjectsPanel
+                key={semester.id}
+                semester={semester}
+                subjects={semester.subjects}
+                emptyTitle={
+                  index === 0 ? "Yet to come" : "No registered subjects"
+                }
+                emptyBody={
+                  index === 0
+                    ? `Registration for ${semester.name} has not been completed yet.`
+                    : `No registered subjects were recorded for ${semester.name}.`
+                }
+              />
+            ))
+          ) : (
+            <RegisteredSubjectsPanel
+              semester={data?.semester ?? null}
+              subjects={data?.subjects ?? []}
+            />
+          )}
+        </div>
       ) : showRegisterTab ? (
         <CourseRegistration
           branch={branch}

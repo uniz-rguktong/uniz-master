@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import {
   X,
   Camera,
@@ -52,6 +53,7 @@ export default function ProfilePopup({
   onLogout,
   initialPhoto,
 }: Props) {
+  const navigate = useNavigate();
   const popupRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -399,7 +401,20 @@ export default function ProfilePopup({
             <div className="border-t border-border" />
 
             {/* ── Sign out ── */}
-            <div className="px-4 py-3">
+            <div className="space-y-2 px-4 py-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="compact"
+                className="w-full"
+                onClick={() => {
+                  onClose();
+                  navigate("/admin/settings");
+                }}
+              >
+                <Shield size={15} />
+                Security &amp; devices
+              </Button>
               <Button
                 type="button"
                 variant="destructive"

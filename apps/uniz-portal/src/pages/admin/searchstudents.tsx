@@ -66,6 +66,38 @@ interface StudentProps {
   updated_at?: string;
 }
 
+const StudentPhoto = ({
+  src,
+  name,
+  className,
+  fallbackClassName,
+}: {
+  src?: string;
+  name: string;
+  className: string;
+  fallbackClassName: string;
+}) => {
+  const [imageFailed, setImageFailed] = useState(false);
+  const initial = name.trim().charAt(0).toUpperCase() || "?";
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [src]);
+
+  if (!src || imageFailed) {
+    return <div className={fallbackClassName}>{initial}</div>;
+  }
+
+  return (
+    <img
+      src={src}
+      alt={`${name} profile photo`}
+      className={className}
+      onError={() => setImageFailed(true)}
+    />
+  );
+};
+
 const Detail = ({ label, value }: { label: string; value?: any }) => (
   <div className="group">
     <label className="text-caption font-semibold text-text-3 mb-1 block group-hover:text-text-2 transition-colors">
@@ -289,14 +321,12 @@ export default function SearchStudents() {
                       >
                         <div className="flex items-center gap-4">
                           <div className="w-10 h-10 bg-surface-2 rounded-xl flex items-center justify-center text-text-2 font-semibold overflow-hidden ring-2 ring-border">
-                            {s.profile_url ? (
-                              <img
-                                src={s.profile_url}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              s.name[0]
-                            )}
+                            <StudentPhoto
+                              src={s.profile_url}
+                              name={s.name}
+                              className="w-full h-full object-cover"
+                              fallbackClassName="flex h-full w-full items-center justify-center"
+                            />
                           </div>
                           <div className="text-left">
                             <p className="text-sm font-semibold text-text group-hover:text-text transition-colors">
@@ -512,16 +542,12 @@ export default function SearchStudents() {
                 <div className="flex flex-col md:flex-row items-center gap-8">
                   <div className="relative">
                     <div className="w-32 h-32 md:w-40 md:h-40 bg-surface rounded-lg p-1 border border-border/60 ring-4 ring-black/5 group overflow-hidden">
-                      {selectedStudent.profile_url ? (
-                        <img
-                          src={selectedStudent.profile_url}
-                          className="w-full h-full object-cover rounded-xl"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-surface-2 flex items-center justify-center text-text text-4xl font-semibold rounded-xl">
-                          {selectedStudent.name[0]}
-                        </div>
-                      )}
+                      <StudentPhoto
+                        src={selectedStudent.profile_url}
+                        name={selectedStudent.name}
+                        className="w-full h-full object-cover rounded-xl"
+                        fallbackClassName="flex h-full w-full items-center justify-center rounded-xl bg-surface-2 text-4xl font-semibold text-text"
+                      />
                     </div>
                     <Badge
                       tone={

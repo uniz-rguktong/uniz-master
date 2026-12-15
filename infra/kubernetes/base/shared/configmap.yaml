@@ -8,9 +8,6 @@ data:
   # Outpass/outing API (/requests). Grievance stays on outpass service regardless.
   ENABLE_OUTPASS_OUTING: "false"
   GATEWAY_URL: "https://api-uniz.rguktong.in/api/v1"
-  SMTP_HOST: "smtp.gmail.com"
-  SMTP_PORT: "465"
-  SMTP_SECURE: "true"
   CLOUDINARY_CLOUD_NAME: "your_cloud_name"
   CLOUDINARY_UPLOAD_PRESET: "your_upload_preset"
   # Service Mappings (K8s internal DNS)
@@ -31,7 +28,5 @@ data:
   CLIENT_URL: "https://uniz.rguktong.in,https://www.uniz.rguktong.in,http://localhost:3000,http://localhost:5173"
   NEXT_PUBLIC_ASSETS_URL: "https://pub-d189280ec8be47c6a7f90812775baa54.r2.dev/landing-assets"
   REDIS_URL: "redis://uniz-redis:6379"
-  EMAIL_USER: "noreply.uniz@gmail.com"
-  EMAIL_POOL: "your_email@example.com:your_app_password"
   VAPID_PUBLIC_KEY: "REPLACE_WITH_VAPID_PUBLIC_KEY"
   VAPID_PRIVATE_KEY: "REPLACE_WITH_VAPID_PRIVATE_KEY"

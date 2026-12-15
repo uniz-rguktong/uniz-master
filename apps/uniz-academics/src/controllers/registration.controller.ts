@@ -1,4 +1,5 @@
 import { Response } from "express";
+import { Prisma } from "../generated/prisma";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import prisma from "../utils/prisma.util";
 import { ErrorCode } from "../shared/error-codes";
@@ -7,6 +8,7 @@ import {
   resolveEffectiveRole,
   isWebadmin,
   API_ATTRIBUTION,
+  sanitizeLog,
 } from "@uniz/shared";
 import axios from "axios";
 import * as ExcelJS from "exceljs";
@@ -28,15 +30,22 @@ import {
 import { randomUUID } from "crypto";
 import {
   buildSubjectTemplateWorkbook,
+  buildSemesterTemplateWorkbook,
+  createSemesterFromTemplate,
+  parseSemesterTemplateWorkbook,
+  validateSemesterTemplate,
   importRegistrationRows,
   parseRegistrationFormWorkbook,
   parseSubjectCatalogWorkbook,
+  parseSubjectCatalogCsv,
+  buildSubjectCatalogCsvTemplate,
   upsertSemesterSubjectCatalog,
   type RegistrationImportMode,
 } from "../services/semester-registration-import.service";
 import { validateRegistrationSubjectIds } from "../services/registration-validation.service";
 import { uploadRejected } from "../utils/excel-strict-validation.util";
 import { canListRegistrations } from "../utils/registration-list-access";
+import { academicSemesterSortKey } from "../utils/semester-subject.util";
 
 /**
  * @desc Initialize a new semester with branch allocations
@@ -329,8 +338,8 @@ function maskEmail(email: string): string {
 async function getStaffEmail(username: string): Promise<string> {
   const SECRET = (process.env.INTERNAL_SECRET || "uniz-core").trim();
   const endpoints = [
-    `faculty/${username.toUpperCase()}`,
-    `admin/${username.toUpperCase()}`,
+    `faculty/${encodeURIComponent(username.toUpperCase())}`,
+    `admin/${encodeURIComponent(username.toUpperCase())}`,
   ];
 
   for (const endpoint of endpoints) {
@@ -875,6 +884,135 @@ export const addSemesterSubjects = async (
 };
 
 /**
+ * @desc Download the workbook used to create a semester, its subjects, and
+ *       elective groups in one upload.
+ * @access Webadmin, Director, CoE
+ */
+export const downloadSemesterTemplate = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  if (!isSemesterAdmin(req.user?.role as string)) {
+    return res.status(403).json({ error: "Semester admin access required" });
+  }
+
+  try {
+    const buffer = await buildSemesterTemplateWorkbook();
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="semester-creation-template.xlsx"',
+    );
+    res.send(buffer);
+  } catch (error: any) {
+    console.error("Semester template download failed:", error);
+    res.status(500).json({ error: "Failed to build semester template" });
+  }
+};
+
+function semesterTemplatePreview(
+  parsed: Awaited<ReturnType<typeof parseSemesterTemplateWorkbook>>,
+  errors: ReturnType<typeof validateSemesterTemplate>,
+) {
+  const branches = new Set(
+    parsed.subjects.map((subject) => subject.branch).filter(Boolean),
+  );
+  return {
+    valid: errors.length === 0,
+    semester: parsed.semester,
+    counts: {
+      subjects: parsed.subjects.length,
+      mandatorySubjects: parsed.subjects.filter(
+        (subject) => subject.isMandatory,
+      ).length,
+      electiveSubjects: parsed.subjects.filter(
+        (subject) => !subject.isMandatory,
+      ).length,
+      electiveGroups: parsed.electiveGroups.length,
+      branches: branches.size,
+    },
+    subjects: parsed.subjects.slice(0, 100),
+    subjectsTruncated: parsed.subjects.length > 100,
+    electiveGroups: parsed.electiveGroups,
+    errors,
+  };
+}
+
+/**
+ * @desc Preview or create a semester from the uploaded workbook. The semester
+ *       is always created as DRAFT; it is never sent to students automatically.
+ * @access Webadmin, Director, CoE
+ */
+export const importSemesterFromTemplate = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  if (!isSemesterAdmin(req.user?.role as string)) {
+    return res.status(403).json({ error: "Semester admin access required" });
+  }
+  if (!req.file?.buffer) {
+    return res
+      .status(400)
+      .json({ error: "A semester template file is required" });
+  }
+  const fileName = req.file.originalname.toLowerCase();
+  if (!fileName.endsWith(".xlsx")) {
+    return res.status(400).json({
+      error:
+        "Upload the .xlsx semester template. Legacy .xls and CSV files cannot hold all three sheets.",
+    });
+  }
+
+  try {
+    const parsed = await parseSemesterTemplateWorkbook(req.file.buffer);
+    const errors = validateSemesterTemplate(parsed);
+
+    const existing = await prisma.academicSemester.findFirst({
+      where: {
+        OR: [{ id: parsed.semester.id }, { name: parsed.semester.name }],
+      },
+      select: { id: true, name: true },
+    });
+    if (existing) {
+      errors.push({
+        sheet: "Semester",
+        message: `A semester with this ID or name already exists (${existing.id}).`,
+      });
+    }
+
+    const isDryRun = req.body?.dryRun === true || req.body?.dryRun === "true";
+    const preview = semesterTemplatePreview(parsed, errors);
+
+    if (isDryRun) {
+      return res.json({ dryRun: true, ...preview });
+    }
+    if (errors.length > 0) {
+      return res.status(400).json({
+        error: "Template needs attention",
+        ...preview,
+      });
+    }
+
+    const result = await createSemesterFromTemplate(parsed);
+    res.status(201).json({ success: true, ...result });
+  } catch (error: any) {
+    console.error("Semester template import failed:", error);
+    if (error?.code === "P2002") {
+      return res.status(409).json({
+        error: "A semester with this ID or name already exists.",
+        code: ErrorCode.RESOURCE_ALREADY_EXISTS,
+      });
+    }
+    res.status(400).json({
+      error: error?.message || "Failed to create semester from template",
+    });
+  }
+};
+
+/**
  * @desc Download the webadmin subject upload template
  * @access Webadmin, Dean, Director
  */
@@ -887,6 +1025,19 @@ export const downloadRegistrationSubjectsTemplate = async (
   }
 
   const { semesterId, branch, year } = req.query;
+  if (String(req.query.format || "").toLowerCase() === "csv") {
+    const csv = buildSubjectCatalogCsvTemplate();
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    const suffix = req.query.semesterId
+      ? `-${String(req.query.semesterId).replace(/[^a-zA-Z0-9_-]/g, "_")}`
+      : "";
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="registration-subjects-template${suffix}.csv"`,
+    );
+    return res.send(`\uFEFF${csv}`);
+  }
+
   const buffer = await buildSubjectTemplateWorkbook({
     semesterId: semesterId ? String(semesterId) : undefined,
     branch: branch ? String(branch) : undefined,
@@ -905,7 +1056,7 @@ export const downloadRegistrationSubjectsTemplate = async (
 };
 
 /**
- * @desc Upload semester subjects / allocations from webadmin Excel
+ * @desc Upload semester subjects / allocations from webadmin CSV or Excel
  * @access Webadmin, Dean, Director
  */
 export const uploadRegistrationSubjects = async (
@@ -924,7 +1075,7 @@ export const uploadRegistrationSubjects = async (
     return res.status(400).json({ error: "semesterId is required" });
   }
   if (!req.file?.buffer) {
-    return res.status(400).json({ error: "Excel file is required" });
+    return res.status(400).json({ error: "A CSV or Excel file is required" });
   }
 
   try {
@@ -932,8 +1083,50 @@ export const uploadRegistrationSubjects = async (
       where: { id: semesterId },
     });
     if (!semester) return res.status(404).json({ error: "Semester not found" });
-
-    const rows = await parseSubjectCatalogWorkbook(req.file.buffer);
+    const fileName = req.file.originalname.toLowerCase();
+    const mime = req.file.mimetype.toLowerCase();
+    const isCsv = fileName.endsWith(".csv") || mime.includes("csv");
+    const isLegacyExcel = fileName.endsWith(".xls");
+    const isExcel =
+      fileName.endsWith(".xlsx") || mime.includes("spreadsheetml.sheet");
+    if (isLegacyExcel || (!isCsv && !isExcel)) {
+      return res.status(400).json({
+        error:
+          "Upload a .csv or .xlsx file. Legacy .xls workbooks are not supported.",
+      });
+    }
+    if (
+      isCsv &&
+      ["REGISTRATION_OPEN", "REGISTRATION_CLOSED"].includes(semester.status)
+    ) {
+      return res.status(409).json({
+        error:
+          "Subject plans can be uploaded until registration opens. Close registration or edit individual subjects instead.",
+      });
+    }
+    const rows = isCsv
+      ? parseSubjectCatalogCsv(req.file.buffer)
+      : await parseSubjectCatalogWorkbook(req.file.buffer);
+    // Batch-specific semesters only accept rows for their own batch. Academic-year
+    // semesters such as AY 2026-27 SEM-2 intentionally span several batches.
+    const wrongBatchRows = semester.batch
+      ? rows
+          .map((row, index) => ({ row, index }))
+          .filter(
+            ({ row }) =>
+              row.batch.toUpperCase() !== semester.batch?.toUpperCase(),
+          )
+      : [];
+    if (wrongBatchRows.length) {
+      return res.status(400).json(
+        uploadRejected(
+          wrongBatchRows.slice(0, 100).map(({ row, index }) => ({
+            row: index + 2,
+            message: `Row ${index + 2}: batch ${row.batch || "(blank)"} does not match this semester's batch ${semester.batch}.`,
+          })),
+        ),
+      );
+    }
     const role = req.user?.role as string;
     const forceApprove =
       approve === true || approve === "true"
@@ -1367,6 +1560,16 @@ export const deleteSemester = async (
   const { id } = req.params;
 
   try {
+    // Grades are not cascade-deleted (deleteMany below only covers
+    // registrations/allocations), so deleting a semester with grades would
+    // orphan them. Refuse instead of silently losing the link.
+    const gradeCount = await prisma.grade.count({ where: { semesterId: id } });
+    if (gradeCount > 0) {
+      return res.status(409).json({
+        error: `This semester has ${gradeCount} grade${gradeCount === 1 ? "" : "s"} on record. Preserve or archive them before deleting the semester.`,
+      });
+    }
+
     // 1. Delete associated registrations and allocations first (Cascade)
     await prisma.registration.deleteMany({ where: { semesterId: id } });
     await prisma.branchAllocation.deleteMany({ where: { semesterId: id } });
@@ -1460,7 +1663,7 @@ export const getSemesters = async (
   req: AuthenticatedRequest,
   res: Response,
 ) => {
-  const CACHE_KEY = "academics:getSemesters:v1";
+  const CACHE_KEY = "academics:getSemesters:v3";
 
   try {
     setNoStore(res);
@@ -1471,6 +1674,7 @@ export const getSemesters = async (
     const semesters = await prisma.academicSemester.findMany({
       orderBy: { createdAt: "desc" },
     });
+    const semesterIds = semesters.map((semester) => semester.id);
 
     // Count distinct registered students per semester in the DB instead of
     // streaming ~20k rows into Node and de-duping in a JS Set. studentId is
@@ -1485,11 +1689,92 @@ export const getSemesters = async (
     `;
     const countMap = new Map(counts.map((c) => [c.semesterId, Number(c.cnt)]));
 
+    const [allocationCounts, groupCounts, gradeCounts, coverageRows, branchRows] =
+      await Promise.all([
+        prisma.branchAllocation.groupBy({
+          by: ["semesterId"],
+          where: { semesterId: { in: semesterIds } },
+          _count: { _all: true },
+        }),
+        prisma.electiveGroup.groupBy({
+          by: ["semesterId"],
+          where: { semesterId: { in: semesterIds } },
+          _count: { _all: true },
+        }),
+        prisma.grade.groupBy({
+          by: ["semesterId"],
+          where: { semesterId: { in: semesterIds } },
+          _count: { _all: true },
+        }),
+        prisma.branchAllocation.groupBy({
+          by: ["semesterId", "batch", "academicYear"],
+          where: { semesterId: { in: semesterIds } },
+        }),
+        prisma.$queryRaw<
+          { semesterId: string; branch: string | null; cnt: bigint }[]
+        >`
+          SELECT
+            r."semesterId",
+            COALESCE(NULLIF(TRIM(p."branch"), ''), 'Unknown') AS branch,
+            COUNT(DISTINCT UPPER(TRIM(r."studentId"))) AS cnt
+          FROM "Registration" r
+          LEFT JOIN "uniz_user"."StudentProfile" p
+            ON UPPER(TRIM(p."username")) = UPPER(TRIM(r."studentId"))
+          WHERE r."status" = 'REGISTERED'
+            AND r."semesterId" IN (${Prisma.join(semesterIds)})
+          GROUP BY r."semesterId", COALESCE(NULLIF(TRIM(p."branch"), ''), 'Unknown')
+        `,
+      ]);
+    const allocationCountMap = new Map(
+      allocationCounts.map((row) => [row.semesterId, row._count._all]),
+    );
+    const groupCountMap = new Map(
+      groupCounts.map((row) => [row.semesterId, row._count._all]),
+    );
+    const gradeCountMap = new Map(
+      gradeCounts.map((row) => [row.semesterId, row._count._all]),
+    );
+    const branchMap = new Map<string, Array<{ branch: string; students: number }>>();
+    for (const row of branchRows) {
+      const branches = branchMap.get(row.semesterId) || [];
+      branches.push({ branch: row.branch || "Unknown", students: Number(row.cnt) });
+      branchMap.set(row.semesterId, branches);
+    }
+    for (const branches of branchMap.values()) {
+      branches.sort((a, b) => a.branch.localeCompare(b.branch));
+    }
+    const coverageMap = new Map<
+      string,
+      Array<{ batch: string; academicYear: string }>
+    >();
+    for (const row of coverageRows) {
+      if (!row.batch) continue;
+      const coverage = coverageMap.get(row.semesterId) || [];
+      coverage.push({
+        batch: row.batch,
+        academicYear: row.academicYear || "",
+      });
+      coverageMap.set(row.semesterId, coverage);
+    }
+    for (const coverage of coverageMap.values()) {
+      coverage.sort(
+        (a, b) =>
+          a.batch.localeCompare(b.batch) ||
+          a.academicYear.localeCompare(b.academicYear),
+      );
+    }
+
     const payload = semesters.map((sem) => ({
       ...sem,
       _count: {
         registrations: countMap.get(sem.id) ?? 0,
+        allocations: allocationCountMap.get(sem.id) ?? 0,
+        electiveGroups: groupCountMap.get(sem.id) ?? 0,
+        grades: gradeCountMap.get(sem.id) ?? 0,
       },
+      registrationBreakdown: branchMap.get(sem.id) ?? [],
+      // Only shared terms need to describe which batch/year pairs they cover.
+      coverage: sem.batch ? [] : (coverageMap.get(sem.id) ?? []),
     }));
 
     // Short server-side cache absorbs dashboard polling bursts; counts are
@@ -2021,7 +2306,7 @@ export const registerSubjects = async (
           }
 
           const updateRes = await axios.put(
-            `${GATEWAY_URL}/profile/admin/student/${user.username}`,
+            `${GATEWAY_URL}/profile/admin/student/${encodeURIComponent(user.username)}`,
             updateData,
             {
               headers: {
@@ -2031,7 +2316,11 @@ export const registerSubjects = async (
             },
           );
           console.log(
-            `✅ Student ${user.username} profile updated to ${academicYear} ${academicSem} (${updateData.branch || "no branch update"})`,
+            "✅ Student %s profile updated to %s %s (%s)",
+            sanitizeLog(user.username),
+            sanitizeLog(academicYear),
+            sanitizeLog(academicSem),
+            sanitizeLog(updateData.branch || "no branch update"),
           );
         } catch (profileError: any) {
           console.warn("User Profile Update Failed:", profileError.message);
@@ -2127,8 +2416,27 @@ export const getCurrentSubjects = async (
   }
 
   try {
-    // 1. Get the latest active/open semester
-    const activeSem = await prisma.academicSemester.findFirst({
+    // Resolve the student's batch before selecting the current semester.
+    // Several batch-specific semester cards can share the same academic year;
+    // choosing the latest card globally makes an O22 student see O21's card
+    // as "Not registered".
+    let studentBatch = String((user as any).batch || "").trim().toUpperCase();
+    if (!studentBatch) {
+      try {
+        const profileRes = await axios.get(
+          `${GATEWAY_URL}/profile/admin/student/${encodeURIComponent(requestedId)}`,
+          { headers: { Authorization: req.headers.authorization } },
+        );
+        const profile = profileRes.data?.student || profileRes.data;
+        studentBatch = String(profile?.batch || "").trim().toUpperCase();
+      } catch {
+        // Keep the fallback below for older tokens or unavailable profile data.
+      }
+    }
+
+    // 1. Get active semesters relevant to this student's batch. Shared
+    // semesters remain visible for every batch.
+    const activeSemesters = await prisma.academicSemester.findMany({
       where: {
         status: {
           in: [
@@ -2139,18 +2447,45 @@ export const getCurrentSubjects = async (
           ],
         },
       },
-      orderBy: { createdAt: "desc" },
     });
+    const relevantSemesters = studentBatch
+      ? activeSemesters.filter(
+          (semester) =>
+            !semester.batch ||
+            semester.batch.trim().toUpperCase() === studentBatch,
+        )
+      : activeSemesters;
+    const sortedSemesters = relevantSemesters.sort(
+      (a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a),
+    );
+    const activeSem = sortedSemesters[0];
 
     if (!activeSem) {
       return res.json({ semester: null, subjects: [] });
     }
 
-    // 2. Fetch registrations for this student in this semester
+    // 2. Show every semester the student has registered for, plus the
+    // current/upcoming semester so "Yet to come" stays visible.
+    const studentSemesters = await prisma.registration.findMany({
+      where: {
+        studentId: { equals: requestedId, mode: "insensitive" },
+        status: "REGISTERED",
+      },
+      distinct: ["semesterId"],
+      select: { semesterId: true },
+    });
+    const registeredSemesterIds = new Set(
+      studentSemesters.map((registration) => registration.semesterId),
+    );
+    const visibleSemesters = sortedSemesters.filter(
+      (semester) =>
+        semester.id === activeSem.id || registeredSemesterIds.has(semester.id),
+    );
+    const visibleSemesterIds = visibleSemesters.map((semester) => semester.id);
     const registrations = await prisma.registration.findMany({
       where: {
         studentId: { equals: requestedId, mode: "insensitive" },
-        semesterId: activeSem.id,
+        semesterId: { in: visibleSemesterIds },
         status: "REGISTERED",
       },
       include: {
@@ -2161,27 +2496,42 @@ export const getCurrentSubjects = async (
 
     const regAllocations = await prisma.branchAllocation.findMany({
       where: {
-        semesterId: activeSem.id,
+        semesterId: { in: visibleSemesterIds },
         subjectId: { in: registrations.map((r) => r.subjectId) },
       },
     });
-    const allocBySubject = new Map(regAllocations.map((a) => [a.subjectId, a]));
+    const allocBySubject = new Map(
+      regAllocations.map((allocation) => [
+        `${allocation.semesterId}:${allocation.subjectId}`,
+        allocation,
+      ]),
+    );
+
+    const semesterPayload = visibleSemesters.map((semester) => ({
+      ...semester,
+      subjects: registrations
+        .filter((registration) => registration.semesterId === semester.id)
+        .map((registration) => {
+          const alloc = allocBySubject.get(
+            `${semester.id}:${registration.subjectId}`,
+          );
+          return {
+            ...registration,
+            subject: {
+              ...registration.subject,
+              code: alloc?.customCode?.trim() || registration.subject.code,
+              name: alloc?.customName?.trim() || registration.subject.name,
+              internalCode: registration.subject.code,
+            },
+          };
+        }),
+    }));
 
     res.json({
       semester: activeSem,
-      subjects: registrations.map((r) => {
-        const alloc = allocBySubject.get(r.subjectId);
-        return {
-          ...r,
-          subject: {
-            ...r.subject,
-            code: alloc?.customCode?.trim() || r.subject.code,
-            name: alloc?.customName?.trim() || r.subject.name,
-            internalCode: r.subject.code,
-          },
-        };
-      }),
-      alreadyRegistered: registrations.length > 0,
+      subjects: semesterPayload[0]?.subjects || [],
+      semesters: semesterPayload,
+      alreadyRegistered: (semesterPayload[0]?.subjects.length || 0) > 0,
     });
   } catch (error) {
     console.error("Get Current Subjects Error:", error);
@@ -2601,7 +2951,7 @@ export const getSemesterOverview = async (
 
   try {
     // 1. Get the latest active semester
-    const activeSem = await prisma.academicSemester.findFirst({
+    const activeSemesters = await prisma.academicSemester.findMany({
       where: {
         status: {
           in: [
@@ -2612,8 +2962,10 @@ export const getSemesterOverview = async (
           ],
         },
       },
-      orderBy: { createdAt: "desc" },
     });
+    const activeSem = activeSemesters.sort(
+      (a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a),
+    )[0];
 
     if (!activeSem) {
       setNoStore(res);

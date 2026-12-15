@@ -33,6 +33,7 @@ import {
   resolveLoginByEmail,
 } from "../controllers/profile.controller";
 import {
+  getAdminOnboardingStudents,
   getAdminOverviewSummary,
   getStudentHomeSummary,
 } from "../controllers/overview-summary.controller";
@@ -61,6 +62,7 @@ import {
   getUploadHistory,
   recordExternalUpload,
 } from "../controllers/bulk.controller";
+import { routerRateLimiter } from "../middlewares/router-limiter";
 
 const validateRequest =
   (schema: ZodSchema<any>) =>
@@ -72,7 +74,7 @@ const validateRequest =
       if (error instanceof z.ZodError) {
         return res.status(400).json({
           code: ErrorCode.VALIDATION_ERROR,
-          message: error.errors[0]?.message || "Validation failed",
+          message: error.issues[0]?.message || "Validation failed",
         });
       }
       next(error);
@@ -80,6 +82,7 @@ const validateRequest =
   };
 
 const router = Router();
+router.use(routerRateLimiter);
 
 // Helper to remove empty strings/nulls so they don't fail .min() checks
 const cleanData = (data: any) => {
@@ -341,6 +344,11 @@ router.put("/student/status", authMiddleware, updateStudentPresence);
 router.post("/student/status", authMiddleware, updateStudentPresence); // Support legacy POST calls from portal
 
 router.get("/admin/overview-summary", authMiddleware, getAdminOverviewSummary);
+router.get(
+  "/admin/onboarding-students",
+  authMiddleware,
+  getAdminOnboardingStudents,
+);
 router.get("/admin/me", authMiddleware, getAdminProfile);
 router.get("/admin/batches", authMiddleware, getAvailableBatches);
 

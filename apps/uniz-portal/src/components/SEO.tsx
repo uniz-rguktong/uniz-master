@@ -38,10 +38,10 @@ export function SEO({
  const { pathname } = useLocation();
 
  useEffect(() => {
- const pageTitle = title || `${SITE_NAME} — Campus platform for RGUKT students`;
+ const pageTitle = title || `${SITE_NAME} — RGUKT Ongole campus portal`;
  const pageDescription =
  description ||
- "Manage academics, semester registration, outpasses, and campus updates in one place.";
+ "Attendance, results, semester registration, and campus updates in one place for RGUKT Ongole students.";
 
  document.title = pageTitle;
  upsertMeta("name", "description", pageDescription);
@@ -62,6 +62,7 @@ export function SEO({
  upsertMeta("property", "og:title", pageTitle);
  upsertMeta("property", "og:description", pageDescription);
  upsertMeta("property", "og:image", image);
+ upsertMeta("property", "og:image:secure_url", image);
  upsertMeta("property", "og:image:width", "1200");
  upsertMeta("property", "og:image:height", "630");
  upsertMeta("property", "og:image:type", "image/png");
@@ -73,6 +74,7 @@ export function SEO({
  upsertMeta("name", "twitter:title", pageTitle);
  upsertMeta("name", "twitter:description", pageDescription);
  upsertMeta("name", "twitter:image", image);
+ upsertMeta("name", "twitter:image:alt", `${SITE_NAME} — ${UNIZ_CAMPUS_LABEL} campus portal`);
 
  const breadcrumbSchema = {
  "@context": "https://schema.org",

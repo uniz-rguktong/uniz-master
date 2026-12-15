@@ -1,207 +1,39 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import {
-  CalendarClock,
   Plus,
   Trash2,
   BookOpen,
-  Layers,
-  CheckCircle2,
-  ChevronRight,
-  ChevronLeft,
-  X,
   Send,
-  Save,
-  Clock,
-  CircleDot,
   StopCircle,
   Hourglass,
-  Search,
-  Library,
-  PenLine,
-  Pencil,
   BarChart3,
   Rocket,
+  FileSpreadsheet,
 } from "lucide-react";
 import { apiClient } from "../../../api/apiClient";
 import {
   SEMESTERS,
-  CREATE_SEMESTER,
   ADVANCE_SEMESTER,
   UPDATE_SEMESTER_STATUS,
   DELETE_SEMESTER,
-  GET_SUBJECTS,
 } from "../../../api/endpoints";
 import { toast } from "@/utils/toast-ref";
 import { cn } from "@/lib/utils";
+import { portalChipClass } from "@/lib/portal-ui";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { EmptyState as UiEmptyState } from "@/components/ui/empty-state";
-import { Tabs } from "@/components/ui/tabs";
-import { Alert } from "@/components/ui/alert";
 import {
   adminPageWrapClass,
   adminCardClass,
-  adminLabelClass,
-  adminInputClass,
 } from "../../../components/admin/admin-ui";
-import { ENGINEERING_BRANCHES } from "@/constants/branches";
 import RegistrationTracking from "./RegistrationTracking";
 import SemesterSubjectsManager from "./SemesterSubjectsManager";
+import SemesterSubjectImportDialog from "./SemesterSubjectImport";
+import SemesterTemplateImportDialog from "./SemesterTemplateImport";
 import DirectPublishModal from "./DirectPublishModal";
-
-const BRANCHES = [...ENGINEERING_BRANCHES];
-const YEARS = ["E1", "E2", "E3", "E4"];
-const SUBJECT_TYPES = [
-  { id: "CORE", label: "Core", hint: "Auto-assigned, mandatory" },
-  { id: "ELECTIVE", label: "Professional Elective", hint: "Student chooses" },
-  { id: "OPEN_ELECTIVE", label: "Open Elective", hint: "Cross-branch choice" },
-  { id: "PE", label: "Physical / Activity", hint: "Yoga, NCC, Sports…" },
-];
-
-type SubjectDraft = {
-  key: string;
-  code: string;
-  academicCode: string;
-  name: string;
-  credits: string;
-  department: string;
-  academicYear: string;
-  subjectType: string;
-  electiveGroupCode: string;
-  fromCatalog?: boolean;
-};
-
-type CatalogSubject = {
-  id: string;
-  code: string;
-  name: string;
-  credits: number;
-  department: string;
-  semester: string;
-};
-
-function deriveYearFromSemesterName(name: string): string {
-  const m = String(name || "").match(/\b(E[1-4])\b/i);
-  return m ? m[1].toUpperCase() : "E1";
-}
-
-function deriveCatalogSemester(name: string): string {
-  const yr = deriveYearFromSemesterName(name);
-  const sem = String(name || "").match(/SEM[-\s]?([12])/i);
-  return sem ? `${yr}-SEM-${sem[1]}` : "";
-}
-
-function buildSemesterQuery(
-  catalogSemester: string,
-  filterYear: string,
-): string | undefined {
-  const semMatch = catalogSemester.match(/SEM-[12]/i);
-  const semPart = semMatch ? semMatch[0].toUpperCase() : null;
-  const yr = filterYear || deriveYearFromSemesterName(catalogSemester);
-  if (semPart && yr) return `${yr}-${semPart}`;
-  if (catalogSemester) return catalogSemester;
-  return filterYear || undefined;
-}
-
-function inferYearFromSubjectSemester(semester: string): string {
-  const m = String(semester || "").match(/\b(E[1-4])\b/i);
-  return m ? m[1].toUpperCase() : "E1";
-}
-
-function getSemNumberFromName(name: string): string {
-  const m = String(name || "").match(/SEM[-\s]?([12])/i);
-  return m ? m[1] : "1";
-}
-
-function parseSubjectCodeSlots(
-  codes: string[],
-  prefix: string,
-): { maxSlot: number; variantsBySlot: Map<number, number> } {
-  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`^${escaped}-(\\d{2})(?:-(\\d+))?$`, "i");
-  let maxSlot = 0;
-  const variantsBySlot = new Map<number, number>();
-
-  for (const code of codes) {
-    const m = code.trim().toUpperCase().match(re);
-    if (!m) continue;
-    const slot = parseInt(m[1], 10);
-    maxSlot = Math.max(maxSlot, slot);
-    if (m[2]) {
-      const variant = parseInt(m[2], 10);
-      variantsBySlot.set(slot, Math.max(variantsBySlot.get(slot) ?? 0, variant));
-    }
-  }
-
-  return { maxSlot, variantsBySlot };
-}
-
-/** Suggest next catalog-style code; open electives use a `-1`, `-2` variant suffix. */
-function suggestCustomSubjectCode(opts: {
-  semesterName: string;
-  department: string;
-  academicYear: string;
-  subjectType: string;
-  electiveGroupCode?: string;
-  existingSubjects: SubjectDraft[];
-}): string {
-  const {
-    semesterName,
-    department,
-    academicYear,
-    subjectType,
-    electiveGroupCode,
-    existingSubjects,
-  } = opts;
-  const dept = department.trim().toUpperCase();
-  const year = academicYear.trim().toUpperCase();
-  if (!dept || !year) return "";
-
-  const semNum = getSemNumberFromName(semesterName);
-  const prefix = `${dept}-${year}-SEM-${semNum}`;
-  const allCodes = existingSubjects.map((s) => s.code);
-  const { maxSlot } = parseSubjectCodeSlots(allCodes, prefix);
-
-  if (subjectType === "OPEN_ELECTIVE") {
-    const groupKey = electiveGroupCode?.trim().toUpperCase() ?? "";
-    const groupPeers = groupKey
-      ? existingSubjects.filter(
-          (s) =>
-            s.subjectType === "OPEN_ELECTIVE" &&
-            s.electiveGroupCode.toUpperCase() === groupKey,
-        )
-      : [];
-
-    if (groupPeers.length > 0) {
-      const { maxSlot: peerSlot, variantsBySlot: peerVariants } =
-        parseSubjectCodeSlots(
-          groupPeers.map((s) => s.code),
-          prefix,
-        );
-      const slot = peerSlot;
-      const variant = (peerVariants.get(slot) ?? groupPeers.length) + 1;
-      return `${prefix}-${String(slot).padStart(2, "0")}-${variant}`;
-    }
-
-    const nextSlot = maxSlot + 1;
-    return `${prefix}-${String(nextSlot).padStart(2, "0")}-1`;
-  }
-
-  const nextSlot = maxSlot + 1;
-  return `${prefix}-${String(nextSlot).padStart(2, "0")}`;
-}
-
-type GroupDraft = {
-  key: string;
-  groupCode: string;
-  groupName: string;
-  branch: string;
-  academicYear: string;
-  selectionLimit: string;
-};
 
 const STATUS_META: Record<string, { label: string; tone: BadgeTone }> = {
   DRAFT: { label: "Draft", tone: "neutral" },
@@ -212,23 +44,128 @@ const STATUS_META: Record<string, { label: string; tone: BadgeTone }> = {
   REGISTRATION_CLOSED: { label: "Closed", tone: "error" },
 };
 
-const uid = () => Math.random().toString(36).slice(2, 9);
+const BATCH_ORDER = ["O21", "O22", "O23", "O24"];
 
-const inputClass = adminInputClass;
-const labelClass = adminLabelClass;
+type SemesterCoverage = {
+  batch: string;
+  academicYear: string;
+};
+
+type Semester = {
+  id: string;
+  name: string;
+  status: string;
+  batch?: string | null;
+  program?: string | null;
+  academicYear?: string | null;
+  registrationStart?: string | null;
+  registrationEnd?: string | null;
+  _count?: {
+    registrations?: number;
+    allocations?: number;
+    electiveGroups?: number;
+    grades?: number;
+  };
+  registrationBreakdown?: Array<{ branch: string; students: number }>;
+  coverage?: SemesterCoverage[];
+};
+
+type SemesterGroup = {
+  key: string;
+  label: string;
+  description: string;
+  semesters: Semester[];
+};
+
+function semesterTermKey(semester: Semester): number {
+  const label = `${semester.name || ""} ${semester.academicYear || ""} ${semester.id || ""}`;
+  const academicYear = label.match(/(?:AY[-\s]*)?(\d{4})-\d{2}/i);
+  const semesterNumber = label.match(/SEM[-\s]?([12])/i);
+  if (academicYear) {
+    return (
+      Number(academicYear[1]) * 2 +
+      (semesterNumber ? Number(semesterNumber[1]) - 1 : 0)
+    );
+  }
+  const engineering = label.match(/E(\d+)[-\s]*SEM[-\s]?([12])/i);
+  if (engineering) {
+    return (Number(engineering[1]) - 1) * 2 + Number(engineering[2]) - 1;
+  }
+  return 0;
+}
+
+function sortByTerm(semesters: Semester[], direction: "asc" | "desc") {
+  return [...semesters].sort((a, b) => {
+    const difference = semesterTermKey(a) - semesterTermKey(b);
+    return direction === "asc" ? difference : -difference;
+  });
+}
+
+function semesterAcademicYear(semester: Semester): string {
+  const label = `${semester.name || ""} ${semester.academicYear || ""} ${semester.id || ""}`;
+  return label.match(/(?:AY[-\s]*)?(\d{4}-\d{2})/i)?.[1]
+    ? `AY ${label.match(/(?:AY[-\s]*)?(\d{4}-\d{2})/i)![1]}`
+    : semester.academicYear || "Academic year not set";
+}
+
+function groupSemesters(semesters: Semester[]): SemesterGroup[] {
+  const groups: SemesterGroup[] = [];
+  const crossBatch = sortByTerm(
+    semesters.filter((semester) => !semester.batch),
+    "desc",
+  );
+  if (crossBatch.length > 0) {
+    groups.push({
+      key: "cross-batch",
+      label: "Cross-batch terms",
+      description: "Shared registration cycles that cover more than one batch.",
+      semesters: crossBatch,
+    });
+  }
+
+  const batches = Array.from(
+    new Set([
+      ...BATCH_ORDER,
+      ...semesters
+        .map((semester) => (semester.batch || "").toUpperCase())
+        .filter(Boolean),
+    ]),
+  ).sort();
+
+  for (const batch of batches) {
+    const batchSemesters = sortByTerm(
+      semesters.filter(
+        (semester) => (semester.batch || "").toUpperCase() === batch,
+      ),
+      "asc",
+    );
+    groups.push({
+      key: batch,
+      label: `Batch ${batch}`,
+      description:
+        batchSemesters.length === 0
+          ? "No semesters yet."
+          : "Historical and current semester records.",
+      semesters: batchSemesters,
+    });
+  }
+
+  return groups;
+}
 
 export default function SemesterBuilder() {
-  const [semesters, setSemesters] = useState<any[]>([]);
+  const [semesters, setSemesters] = useState<Semester[]>([]);
   const [loading, setLoading] = useState(true);
-  const [builderOpen, setBuilderOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [trackingSem, setTrackingSem] = useState<any | null>(null);
   const [manageSem, setManageSem] = useState<any | null>(null);
+  const [importSem, setImportSem] = useState<any | null>(null);
   const [publishSem, setPublishSem] = useState<any | null>(null);
 
   const fetchSemesters = async () => {
     setLoading(true);
     try {
-      const data = await apiClient<any[]>(SEMESTERS, {}, false);
+      const data = await apiClient<Semester[]>(SEMESTERS, {}, false);
       setSemesters(data || []);
     } catch {
       toast.error("Failed to load semesters");
@@ -291,7 +228,10 @@ export default function SemesterBuilder() {
     return (
       <SemesterSubjectsManager
         semester={manageSem}
-        onBack={() => setManageSem(null)}
+        onBack={() => {
+          setManageSem(null);
+          fetchSemesters();
+        }}
       />
     );
   }
@@ -300,16 +240,15 @@ export default function SemesterBuilder() {
     <div className={cn(adminPageWrapClass, "animate-in fade-in duration-500")}>
       <PageHeader
         title="Semester registration"
-        meta="Build a semester from the subject catalog, configure electives, then route through Dean and HOD approval."
+        meta="Create a semester from the Excel template, review its subjects and electives, then route it through Dean and HOD approval."
         action={
-          <Button type="button" onClick={() => setBuilderOpen(true)}>
+          <Button type="button" onClick={() => setTemplateOpen(true)}>
             <Plus size={16} />
             Create semester
           </Button>
         }
       />
 
-      {/* List */}
       {loading ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]">
           {[0, 1, 2].map((i) => (
@@ -320,41 +259,87 @@ export default function SemesterBuilder() {
           ))}
         </div>
       ) : semesters.length === 0 ? (
-        <EmptyState onCreate={() => setBuilderOpen(true)} />
+        <EmptyState onCreate={() => setTemplateOpen(true)} />
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]">
-          {semesters.map((sem, i) => (
-            <SemesterCard
-              key={sem.id}
-              sem={sem}
-              index={i}
-              onAdvance={advance}
-              onSetStatus={setStatus}
-              onRemove={remove}
-              onPublish={() => setPublishSem(sem)}
-              onManage={() => setManageSem(sem)}
-              onTrack={
-                sem.status === "REGISTRATION_OPEN" ||
-                sem.status === "REGISTRATION_CLOSED"
-                  ? () => setTrackingSem(sem)
-                  : undefined
-              }
-            />
+        <div className="space-y-10">
+          {groupSemesters(semesters).map((group) => (
+            <section
+              key={group.key}
+              aria-labelledby={`semester-group-${group.key}`}
+              className="space-y-4"
+            >
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
+                <div className="min-w-0">
+                  <h2
+                    id={`semester-group-${group.key}`}
+                    className="text-lg font-semibold tracking-tight text-text"
+                  >
+                    {group.label}
+                  </h2>
+                  <p className="mt-1 text-sm text-text-2">
+                    {group.description}
+                  </p>
+                </div>
+                {group.semesters.length > 0 && (
+                  <Badge tone="neutral">
+                    {group.semesters.length} semester
+                    {group.semesters.length === 1 ? "" : "s"}
+                  </Badge>
+                )}
+              </div>
+
+              {group.semesters.length > 0 ? (
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]">
+                  {group.semesters.map((sem, i) => (
+                    <SemesterCard
+                      key={sem.id}
+                      sem={sem}
+                      index={i}
+                      onAdvance={advance}
+                      onSetStatus={setStatus}
+                      onRemove={remove}
+                      onPublish={() => setPublishSem(sem)}
+                      onManage={() => setManageSem(sem)}
+                      onImport={() => setImportSem(sem)}
+                      onTrack={
+                        sem.status === "REGISTRATION_OPEN" ||
+                        sem.status === "REGISTRATION_CLOSED"
+                          ? () => setTrackingSem(sem)
+                          : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-surface-2/40 px-5 py-4">
+                  <p className="text-sm text-text-2">
+                    Use the template to create the first semester for this
+                    batch.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="compact"
+                    onClick={() => setTemplateOpen(true)}
+                  >
+                    <Plus size={14} />
+                    Create semester
+                  </Button>
+                </div>
+              )}
+            </section>
           ))}
         </div>
       )}
 
-      <AnimatePresence>
-        {builderOpen && (
-          <BuilderDrawer
-            onClose={() => setBuilderOpen(false)}
-            onCreated={() => {
-              setBuilderOpen(false);
-              fetchSemesters();
-            }}
-          />
-        )}
-      </AnimatePresence>
+      <SemesterTemplateImportDialog
+        open={templateOpen}
+        onClose={() => setTemplateOpen(false)}
+        onCreated={() => {
+          setTemplateOpen(false);
+          fetchSemesters();
+        }}
+      />
 
       {publishSem && (
         <DirectPublishModal
@@ -366,6 +351,15 @@ export default function SemesterBuilder() {
           }}
         />
       )}
+
+      <SemesterSubjectImportDialog
+        semester={importSem}
+        onClose={() => setImportSem(null)}
+        onSubmitted={() => {
+          setImportSem(null);
+          fetchSemesters();
+        }}
+      />
     </div>
   );
 }
@@ -374,7 +368,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
   return (
     <UiEmptyState
       title="No semesters yet"
-      body="Create your first registration cycle. Subjects can change every term — you add exactly what's offered this semester."
+      body="Create your first registration cycle from the Excel template. Include the semester details, subjects, and elective groups in one workbook."
       action={
         <Button type="button" onClick={onCreate}>
           <Plus size={16} /> Create semester
@@ -392,22 +386,33 @@ function SemesterCard({
   onRemove,
   onPublish,
   onManage,
+  onImport,
   onTrack,
 }: {
-  sem: any;
+  sem: Semester;
   index: number;
   onAdvance: (id: string, action: string, label: string) => void;
   onSetStatus: (id: string, status: string, label: string) => void;
   onRemove: (id: string, name: string) => void;
   onPublish: () => void;
   onManage: () => void;
+  onImport: () => void;
   onTrack?: () => void;
 }) {
   const canPublishDirect =
     sem.status !== "REGISTRATION_OPEN" && sem.status !== "REGISTRATION_CLOSED";
   const meta = STATUS_META[sem.status] || STATUS_META.DRAFT;
-  const fmt = (d?: string) =>
-    d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—";
+  const isCrossBatch = !sem.batch;
+  const gradeCount = sem._count?.grades ?? 0;
+  const studentCount = sem._count?.registrations ?? 0;
+  const isGradeOnly = (sem._count?.allocations ?? 0) === 0 && gradeCount > 0;
+  const fmt = (d?: string | null) =>
+    d
+      ? new Date(d).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+        })
+      : "—";
 
   return (
     <motion.div
@@ -416,45 +421,100 @@ function SemesterCard({
       transition={{ delay: index * 0.05, duration: 0.35 }}
       className={cn(adminCardClass, "group relative min-w-0 p-6")}
     >
-      <div className="relative flex flex-col gap-3 mb-5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="relative mb-5 flex flex-col gap-3">
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold text-text tracking-tight truncate" title={sem.name}>
+          <h3
+            className="break-words text-lg font-semibold leading-snug tracking-tight text-text"
+            title={sem.name}
+          >
             {sem.name}
           </h3>
           <p className="text-xs font-semibold text-text-3 mt-0.5">
-            {sem.batch ? `Batch ${sem.batch} · ` : ""}
-            {sem.program || "B.Tech"}
+            {sem.batch ? `Batch ${sem.batch}` : "Cross-batch"}
+            {` · ${sem.program || "B.Tech"}`}
+          </p>
+          <p className="mt-1 text-sm font-medium text-text-2">
+            {semesterAcademicYear(sem)}
+            {gradeCount > 0 ? " · Historical record" : " · Registration cycle"}
           </p>
         </div>
-        <Badge tone={meta.tone}>{meta.label}</Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={meta.tone}>{meta.label}</Badge>
+          {isCrossBatch && <Badge tone="neutral">Shared term</Badge>}
+          {isGradeOnly && <Badge tone="neutral">Grade record</Badge>}
+        </div>
       </div>
 
-      <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3 mb-6">
-        <div className="rounded-lg bg-surface-2 px-4 py-3">
-          <p className="text-caption font-semibold text-text-3">
-            Students registered
-          </p>
-          <p className="text-xl font-semibold text-text">
-            {sem._count?.registrations ?? 0}
-          </p>
+      {sem.coverage && sem.coverage.length > 0 && (
+        <div className="relative mb-5 flex flex-wrap gap-1.5">
+          {sem.coverage.map((item) => (
+            <span
+              key={`${item.batch}-${item.academicYear}`}
+              className={portalChipClass}
+            >
+              {item.batch} · {item.academicYear}
+            </span>
+          ))}
         </div>
+      )}
+
+      <div className="relative mb-6 grid grid-cols-2 gap-3">
         <div className="rounded-lg bg-surface-2 px-4 py-3">
-          <p className="text-caption font-semibold text-text-3">
-            Reg. Window
-          </p>
-          <p className="text-sm font-semibold text-text">
-            {fmt(sem.registrationStart)} – {fmt(sem.registrationEnd)}
-          </p>
+          <p className="text-caption font-semibold text-text-3">Students</p>
+          <p className="text-xl font-semibold tabular-nums text-text">
+             {studentCount.toLocaleString("en-IN")}
+           </p>
+           {sem.registrationBreakdown && sem.registrationBreakdown.length > 0 && (
+             <p className="mt-1 text-xs leading-5 text-text-3">
+               {sem.registrationBreakdown
+                 .map((item) => `${item.branch} ${item.students}`)
+                 .join(" · ")}
+             </p>
+           )}
         </div>
+        {gradeCount > 0 ? (
+          <div className="rounded-lg bg-surface-2 px-4 py-3">
+            <p className="text-caption font-semibold text-text-3">Grades</p>
+            <p className="text-xl font-semibold tabular-nums text-text">
+              {gradeCount.toLocaleString("en-IN")}
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-lg bg-surface-2 px-4 py-3">
+            <p className="text-caption font-semibold text-text-3">
+              Reg. window
+            </p>
+            <p className="text-sm font-semibold text-text">
+              {fmt(sem.registrationStart)} – {fmt(sem.registrationEnd)}
+            </p>
+          </div>
+        )}
       </div>
+
+      {gradeCount > 0 && (sem.registrationStart || sem.registrationEnd) && (
+        <p className="relative -mt-3 mb-6 text-xs text-text-3">
+          Registration window {fmt(sem.registrationStart)} –{" "}
+          {fmt(sem.registrationEnd)}
+        </p>
+      )}
 
       <div className="relative flex min-w-0 flex-wrap items-center gap-2">
-        <ActionBtn
-          tone="ghost"
-          icon={<BookOpen size={14} />}
-          label="Manage subjects"
-          onClick={onManage}
-        />
+        {!isGradeOnly && (
+          <>
+            <ActionBtn
+              tone="ghost"
+              icon={<BookOpen size={14} />}
+              label="Manage subjects"
+              onClick={onManage}
+            />
+            <ActionBtn
+              tone="primary"
+              icon={<FileSpreadsheet size={14} />}
+              label="Import CSV/Excel"
+              onClick={onImport}
+            />
+          </>
+        )}
         {sem.status === "DRAFT" && (
           <ActionBtn
             tone="primary"
@@ -485,7 +545,11 @@ function SemesterCard({
               icon={<StopCircle size={14} />}
               label="Close"
               onClick={() =>
-                onSetStatus(sem.id, "REGISTRATION_CLOSED", "Registration closed")
+                onSetStatus(
+                  sem.id,
+                  "REGISTRATION_CLOSED",
+                  "Registration closed",
+                )
               }
             />
             {onTrack && (
@@ -506,17 +570,23 @@ function SemesterCard({
             onClick={onTrack}
           />
         )}
-        <Button
-          type="button"
-          variant="destructive"
-          size="compact"
-          onClick={() => onRemove(sem.id, sem.name)}
-          title="Delete semester"
-          className="shrink-0 whitespace-nowrap"
-        >
-          <Trash2 size={15} />
-          Delete
-        </Button>
+        {gradeCount > 0 ? (
+          <span className="text-xs text-text-3">
+            Grades on record · deletion blocked
+          </span>
+        ) : (
+          <Button
+            type="button"
+            variant="destructive"
+            size="compact"
+            onClick={() => onRemove(sem.id, sem.name)}
+            title="Delete semester"
+            className="shrink-0 whitespace-nowrap"
+          >
+            <Trash2 size={15} />
+            Delete
+          </Button>
+        )}
       </div>
     </motion.div>
   );
@@ -535,1316 +605,15 @@ function ActionBtn({
 }) {
   const variant = tone === "primary" ? "primary" : "outline";
   return (
-    <Button type="button" size="compact" variant={variant} onClick={onClick} className="shrink-0 whitespace-nowrap">
+    <Button
+      type="button"
+      size="compact"
+      variant={variant}
+      onClick={onClick}
+      className="shrink-0 whitespace-nowrap"
+    >
       {icon}
       {label}
     </Button>
-  );
-}
-
-/* ----------------------------- Builder Drawer ----------------------------- */
-
-const STEPS = [
-  { id: 0, label: "Details", icon: CalendarClock },
-  { id: 1, label: "Subjects", icon: BookOpen },
-  { id: 2, label: "Electives", icon: Layers },
-  { id: 3, label: "Review", icon: CheckCircle2 },
-];
-
-function BuilderDrawer({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: () => void;
-}) {
-  const [step, setStep] = useState(0);
-  const [saving, setSaving] = useState(false);
-
-  // Step 1 — details
-  const [name, setName] = useState("");
-  const [academicYear, setAcademicYear] = useState("");
-  const [batch, setBatch] = useState("");
-  const [program, setProgram] = useState("B.Tech");
-  const [registrationStart, setRegStart] = useState("");
-  const [registrationEnd, setRegEnd] = useState("");
-  const [semesterStart, setSemStart] = useState("");
-  const [semesterEnd, setSemEnd] = useState("");
-
-  // Step 2 — subjects
-  const [subjects, setSubjects] = useState<SubjectDraft[]>([]);
-  const [draft, setDraft] = useState<SubjectDraft>(blankSubject());
-
-  // Step 3 — elective groups
-  const [groups, setGroups] = useState<GroupDraft[]>([]);
-  const [gDraft, setGDraft] = useState<GroupDraft>(blankGroup());
-
-  const addSubject = () => {
-    if (!draft.code.trim() || !draft.name.trim()) {
-      toast.warning("Subject code and name are required");
-      return;
-    }
-    if (!draft.department) {
-      toast.warning("Pick a branch for the subject");
-      return;
-    }
-    if (subjects.some((s) => s.code === draft.code.trim().toUpperCase())) {
-      toast.warning("This subject code is already on the semester list");
-      return;
-    }
-    setSubjects((s) => [...s, { ...draft, key: uid(), fromCatalog: false }]);
-    setDraft(blankSubject());
-  };
-
-  const addFromCatalog = (item: CatalogSubject, opts?: Partial<SubjectDraft>) => {
-    const code = item.code.trim().toUpperCase();
-    if (subjects.some((s) => s.code === code)) {
-      toast.warning(`${code} is already on this semester's list`);
-      return;
-    }
-    setSubjects((s) => [
-      ...s,
-      {
-        key: uid(),
-        code,
-        academicCode: "",
-        name: item.name,
-        credits: String(item.credits ?? 0),
-        department: item.department?.toUpperCase() || "",
-        academicYear:
-          opts?.academicYear || inferYearFromSubjectSemester(item.semester),
-        subjectType: opts?.subjectType || "CORE",
-        electiveGroupCode: opts?.electiveGroupCode || "",
-        fromCatalog: true,
-      },
-    ]);
-    toast.success(`Added ${code} from catalog`);
-  };
-
-  const addGroup = () => {
-    if (!gDraft.groupCode.trim() || !gDraft.groupName.trim()) {
-      toast.warning("Group code and name are required");
-      return;
-    }
-    setGroups((g) => [...g, { ...gDraft, key: uid() }]);
-    setGDraft(blankGroup());
-  };
-
-  const submit = async (mode: "draft" | "submit") => {
-    if (!name.trim()) {
-      toast.warning("Give the semester a name");
-      setStep(0);
-      return;
-    }
-    setSaving(true);
-    try {
-      await apiClient(CREATE_SEMESTER, {
-        method: "POST",
-        body: JSON.stringify({
-          name,
-          academicYear,
-          batch,
-          program,
-          registrationStart: registrationStart || null,
-          registrationEnd: registrationEnd || null,
-          semesterStart: semesterStart || null,
-          semesterEnd: semesterEnd || null,
-          submit: mode === "submit",
-          subjects: subjects.map((s) => ({
-            code: s.code,
-            academicCode: s.academicCode?.trim() || undefined,
-            name: s.name,
-            credits: Number(s.credits) || 0,
-            department: s.department,
-            academicYear: s.academicYear,
-            subjectType: s.subjectType,
-            electiveGroupCode:
-              s.subjectType === "CORE" ? "" : s.electiveGroupCode,
-            isMandatory: s.subjectType === "CORE",
-          })),
-          electiveGroups: groups.map((g) => ({
-            groupCode: g.groupCode,
-            groupName: g.groupName,
-            branch: g.branch,
-            academicYear: g.academicYear,
-            selectionLimit: Number(g.selectionLimit) || 1,
-          })),
-        }),
-      });
-      toast.success(
-        mode === "submit"
-          ? "Semester submitted for Dean review"
-          : "Semester saved as draft",
-      );
-      onCreated();
-    } catch (e: any) {
-      toast.error(e.message || "Failed to create semester");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[120] flex justify-end bg-primary/40 "
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ x: "100%" }}
-        animate={{ x: 0 }}
-        exit={{ x: "100%" }}
-        transition={{ type: "spring", damping: 30, stiffness: 280 }}
-        className="relative flex h-full w-full max-w-6xl flex-col border border-border bg-bg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header + stepper */}
-        <div className="border-b border-border bg-surface px-4 pb-0 pt-6 sm:px-7">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-[24px] font-normal leading-8 tracking-[-0.01em] text-head">
-                New semester
-              </h2>
-              <p className="mt-1 text-small text-text-2">
-                Step {step + 1} of {STEPS.length} · {STEPS[step].label}
-              </p>
-            </div>
-            <Button type="button" variant="ghost" size="compact" onClick={onClose}>
-              <X size={16} />
-              Close
-            </Button>
-          </div>
-          <Tabs
-            label="Builder steps"
-            value={String(step)}
-            onChange={(id) => setStep(Number(id))}
-            tabs={STEPS.map((s) => ({ id: String(s.id), label: s.label }))}
-          />
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-7 py-6 scrollbar-hide">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, x: 12 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -12 }}
-              transition={{ duration: 0.2 }}
-            >
-              {step === 0 && (
-                <DetailsStep
-                  {...{
-                    name,
-                    setName,
-                    academicYear,
-                    setAcademicYear,
-                    batch,
-                    setBatch,
-                    program,
-                    setProgram,
-                    registrationStart,
-                    setRegStart,
-                    registrationEnd,
-                    setRegEnd,
-                    semesterStart,
-                    setSemStart,
-                    semesterEnd,
-                    setSemEnd,
-                  }}
-                />
-              )}
-              {step === 1 && (
-                <SubjectsStep
-                  semesterName={name}
-                  subjects={subjects}
-                  setSubjects={setSubjects}
-                  draft={draft}
-                  setDraft={setDraft}
-                  addSubject={addSubject}
-                  addFromCatalog={addFromCatalog}
-                  groups={groups}
-                />
-              )}
-              {step === 2 && (
-                <ElectivesStep
-                  groups={groups}
-                  setGroups={setGroups}
-                  gDraft={gDraft}
-                  setGDraft={setGDraft}
-                  addGroup={addGroup}
-                />
-              )}
-              {step === 3 && (
-                <ReviewStep
-                  name={name}
-                  academicYear={academicYear}
-                  batch={batch}
-                  program={program}
-                  registrationStart={registrationStart}
-                  registrationEnd={registrationEnd}
-                  subjects={subjects}
-                  groups={groups}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-
-        {/* Footer */}
-        <div className="flex flex-col-reverse gap-3 border-t border-border bg-surface px-4 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-7">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => (step === 0 ? onClose() : setStep(step - 1))}
-          >
-            <ChevronLeft size={16} />
-            {step === 0 ? "Cancel" : "Back"}
-          </Button>
-          {step < STEPS.length - 1 ? (
-            <Button type="button" onClick={() => setStep(step + 1)}>
-              Continue
-              <ChevronRight size={16} />
-            </Button>
-          ) : (
-            <>
-              <Button type="button" variant="outline" disabled={saving} onClick={() => submit("draft")}>
-                <Save size={15} /> Save draft
-              </Button>
-              <Button type="button" disabled={saving} isLoading={saving} onClick={() => submit("submit")}>
-                <Send size={15} /> Submit for review
-              </Button>
-            </>
-          )}
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
-function blankSubject(): SubjectDraft {
-  return {
-    key: uid(),
-    code: "",
-    academicCode: "",
-    name: "",
-    credits: "3",
-    department: "",
-    academicYear: "E1",
-    subjectType: "CORE",
-    electiveGroupCode: "",
-  };
-}
-
-function blankGroup(): GroupDraft {
-  return {
-    key: uid(),
-    groupCode: "",
-    groupName: "",
-    branch: "ALL",
-    academicYear: "",
-    selectionLimit: "1",
-  };
-}
-
-/* ------------------------------- Steps ------------------------------- */
-
-function DetailsStep(p: any) {
-  return (
-    <div className="space-y-6">
-      <div>
-        <label className={labelClass}>Semester Name</label>
-        <input
-          className={inputClass}
-          placeholder="e.g. AY 2026-27 E3-SEM-1"
-          value={p.name}
-          onChange={(e) => p.setName(e.target.value)}
-        />
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-        <div>
-          <label className={labelClass}>Academic Year</label>
-          <input
-            className={inputClass}
-            placeholder="AY 2026-27"
-            value={p.academicYear}
-            onChange={(e) => p.setAcademicYear(e.target.value)}
-          />
-        </div>
-        <div>
-          <label className={labelClass}>Batch</label>
-          <input
-            className={inputClass}
-            placeholder="O21"
-            value={p.batch}
-            onChange={(e) => p.setBatch(e.target.value)}
-          />
-        </div>
-      </div>
-      <div>
-        <label className={labelClass}>Program</label>
-        <input
-          className={inputClass}
-          placeholder="B.Tech"
-          value={p.program}
-          onChange={(e) => p.setProgram(e.target.value)}
-        />
-      </div>
-
-      <div className="rounded-lg border border-border/70 bg-surface p-5 space-y-4">
-        <p className="text-xs font-semibold text-text flex items-center gap-2">
-          <Clock size={14} /> Registration Window
-        </p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-          <div>
-            <label className={labelClass}>Opens</label>
-            <input
-              type="datetime-local"
-              className={inputClass}
-              value={p.registrationStart}
-              onChange={(e) => p.setRegStart(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className={labelClass}>Closes</label>
-            <input
-              type="datetime-local"
-              className={inputClass}
-              value={p.registrationEnd}
-              onChange={(e) => p.setRegEnd(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-lg border border-border/70 bg-surface p-5 space-y-4">
-        <p className="text-xs font-semibold text-text flex items-center gap-2">
-          <CalendarClock size={14} /> Semester Dates
-        </p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-          <div>
-            <label className={labelClass}>Starts</label>
-            <input
-              type="datetime-local"
-              className={inputClass}
-              value={p.semesterStart}
-              onChange={(e) => p.setSemStart(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className={labelClass}>Ends</label>
-            <input
-              type="datetime-local"
-              className={inputClass}
-              value={p.semesterEnd}
-              onChange={(e) => p.setSemEnd(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SubjectsStep({
-  semesterName,
-  subjects,
-  setSubjects,
-  draft,
-  setDraft,
-  addSubject,
-  addFromCatalog,
-  groups,
-}: {
-  semesterName: string;
-  subjects: SubjectDraft[];
-  setSubjects: React.Dispatch<React.SetStateAction<SubjectDraft[]>>;
-  draft: SubjectDraft;
-  setDraft: React.Dispatch<React.SetStateAction<SubjectDraft>>;
-  addSubject: () => void;
-  addFromCatalog: (item: CatalogSubject, opts?: Partial<SubjectDraft>) => void;
-  groups: GroupDraft[];
-}) {
-  const [catalog, setCatalog] = useState<CatalogSubject[]>([]);
-  const [catalogLoading, setCatalogLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [filterBranch, setFilterBranch] = useState("");
-  const [filterYear, setFilterYear] = useState(() =>
-    deriveYearFromSemesterName(semesterName),
-  );
-  const [showCustomForm, setShowCustomForm] = useState(false);
-  const [pickType, setPickType] = useState("CORE");
-  const [pickGroup, setPickGroup] = useState("");
-  const [codeTouched, setCodeTouched] = useState(false);
-  const prevDraftKeyRef = useRef("");
-
-  const catalogSemester = useMemo(
-    () => deriveCatalogSemester(semesterName),
-    [semesterName],
-  );
-
-  useEffect(() => {
-    setFilterYear(deriveYearFromSemesterName(semesterName));
-  }, [semesterName]);
-
-  useEffect(() => {
-    const draftKey = `${draft.code}|${draft.name}`;
-    if (!draft.code && !draft.name && prevDraftKeyRef.current !== "|") {
-      setCodeTouched(false);
-    }
-    prevDraftKeyRef.current = draftKey;
-  }, [draft.code, draft.name]);
-
-  const withSuggestedCode = useCallback(
-    (next: SubjectDraft): SubjectDraft => {
-      if (next.subjectType !== "OPEN_ELECTIVE") return next;
-      const suggested = suggestCustomSubjectCode({
-        semesterName,
-        department: next.department,
-        academicYear: next.academicYear,
-        subjectType: next.subjectType,
-        electiveGroupCode: next.electiveGroupCode,
-        existingSubjects: subjects,
-      });
-      return suggested ? { ...next, code: suggested } : next;
-    },
-    [semesterName, subjects],
-  );
-
-  useEffect(() => {
-    if (!showCustomForm || codeTouched || draft.subjectType !== "OPEN_ELECTIVE") {
-      return;
-    }
-    if (!draft.department) return;
-
-    const suggested = suggestCustomSubjectCode({
-      semesterName,
-      department: draft.department,
-      academicYear: draft.academicYear,
-      subjectType: draft.subjectType,
-      electiveGroupCode: draft.electiveGroupCode,
-      existingSubjects: subjects,
-    });
-    if (suggested && suggested !== draft.code) {
-      setDraft((d) => ({ ...d, code: suggested }));
-    }
-  }, [
-    showCustomForm,
-    codeTouched,
-    draft.subjectType,
-    draft.department,
-    draft.academicYear,
-    draft.electiveGroupCode,
-    draft.code,
-    semesterName,
-    subjects,
-    setDraft,
-  ]);
-
-  const fetchCatalog = useCallback(async () => {
-    setCatalogLoading(true);
-    try {
-      const semesterQuery = buildSemesterQuery(catalogSemester, filterYear);
-      let page = 1;
-      let totalPages = 1;
-      const all: CatalogSubject[] = [];
-
-      do {
-        const res = await apiClient<any>(
-          GET_SUBJECTS,
-          {
-            params: {
-              page,
-              limit: 200,
-              search: search.trim() || undefined,
-              department: filterBranch || undefined,
-              semester: semesterQuery || undefined,
-            },
-          },
-          false,
-        );
-        const list = res?.subjects ?? (Array.isArray(res) ? res : []);
-        all.push(...list);
-        totalPages = res?.meta?.totalPages ?? 1;
-        page += 1;
-      } while (page <= totalPages && page <= 15);
-
-      setCatalog(all);
-    } catch {
-      toast.error("Failed to load subject catalog");
-    } finally {
-      setCatalogLoading(false);
-    }
-  }, [search, filterBranch, filterYear, catalogSemester]);
-
-  useEffect(() => {
-    const t = setTimeout(fetchCatalog, search ? 250 : 0);
-    return () => clearTimeout(t);
-  }, [fetchCatalog, search, filterBranch, filterYear]);
-
-  const addedCodes = useMemo(
-    () => new Set(subjects.map((s) => s.code.toUpperCase())),
-    [subjects],
-  );
-
-  const visibleCatalog = useMemo(() => {
-    return catalog.filter((item) => {
-      if (
-        filterYear &&
-        !item.semester?.toUpperCase().includes(filterYear.toUpperCase())
-      ) {
-        return false;
-      }
-      if (
-        filterBranch &&
-        item.department?.toUpperCase() !== filterBranch.toUpperCase()
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [catalog, filterYear, filterBranch]);
-
-  const isElective = draft.subjectType !== "CORE";
-  const pickIsElective = pickType !== "CORE";
-
-  return (
-    <div className="grid grid-cols-1 gap-6 min-[821px]:grid-cols-2">
-      {/* Catalog picker */}
-      <div className="rounded-lg border border-border/70 bg-surface p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-text inline-flex items-center gap-2">
-              <Library size={14} /> Pick from Subject Catalog
-            </p>
-            <p className="text-caption text-text-3 font-medium mt-1">
-              Search and add existing subjects — no need to re-type codes or names.
-              {catalogSemester ? ` Filtered for ${catalogSemester}.` : ""}
-            </p>
-          </div>
-          <Badge tone="success">{subjects.length} on list</Badge>
-        </div>
-
-        <div className="relative">
-          <Search
-            size={16}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-text-3"
-          />
-          <input
-            className={`${inputClass} pl-11`}
-            placeholder="Search by code or name…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3">
-          <select
-            className={inputClass}
-            value={filterBranch}
-            onChange={(e) => setFilterBranch(e.target.value)}
-          >
-            <option value="">All branches</option>
-            {BRANCHES.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-          <select
-            className={inputClass}
-            value={filterYear}
-            onChange={(e) => setFilterYear(e.target.value)}
-          >
-            <option value="">All years</option>
-            {YEARS.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
-          {SUBJECT_TYPES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setPickType(t.id)}
-              className={`text-left px-3 py-2 rounded-xl border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
-                pickType === t.id
-                  ? "border-border-strong bg-surface-2"
-                  : "border-border/70 bg-surface-2 hover:border-border-strong"
-              }`}
-            >
-              <p className="text-caption font-semibold text-text">{t.label}</p>
-              <p className="text-caption text-text-3 font-semibold">{t.hint}</p>
-            </button>
-          ))}
-        </div>
-
-        {pickIsElective && (
-          <div>
-            <label className={labelClass}>Elective group (for picks below)</label>
-            <input
-              className={inputClass}
-              placeholder="e.g. PE101 — define in Electives step if new"
-              value={pickGroup}
-              onChange={(e) => setPickGroup(e.target.value.toUpperCase())}
-              list="group-codes-pick"
-            />
-            <datalist id="group-codes-pick">
-              {groups.map((g: GroupDraft) => (
-                <option key={g.key} value={g.groupCode} />
-              ))}
-            </datalist>
-          </div>
-        )}
-
-        <div className="max-h-52 overflow-y-auto rounded-xl border border-border bg-surface-2/50 divide-y divide-border scrollbar-hide">
-          {catalogLoading ? (
-      <div className="py-10 text-center text-sm text-text-3 font-semibold">
-              Loading catalog…
-            </div>
-          ) : visibleCatalog.length === 0 ? (
-            <div className="py-10 px-4 text-center text-sm text-text-3 font-semibold">
-              No catalog matches — try another branch/year or add a custom subject below.
-            </div>
-          ) : (
-            visibleCatalog.map((item) => {
-              const added = addedCodes.has(item.code.toUpperCase());
-              return (
-                <div
-                  key={item.id}
-                  className="flex flex-col gap-3 px-4 py-3 bg-surface hover:bg-tint sm:flex-row sm:items-center"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-text truncate">
-                      {item.name}
-                    </p>
-                    <p className="text-caption font-semibold text-text-3">
-                      {item.code} · {item.department} · {item.semester} ·{" "}
-                      {item.credits}C
-                    </p>
-                  </div>
-                  {added ? (
-                    <Badge tone="success">Added</Badge>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="compact"
-                      onClick={() =>
-                        addFromCatalog(item, {
-                          academicYear: filterYear || inferYearFromSubjectSemester(item.semester),
-                          subjectType: pickType,
-                          electiveGroupCode: pickIsElective ? pickGroup : "",
-                        })
-                      }
-                    >
-                      Add
-                    </Button>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* Term list */}
-      {subjects.length > 0 && (
-        <div className="space-y-2.5">
-          <p className="text-caption font-semibold text-text-3">
-            This semester ({subjects.length})
-          </p>
-          {subjects.map((s: SubjectDraft) => (
-            <SubjectRow
-              key={s.key}
-              s={s}
-              onRename={(name) =>
-                setSubjects((prev) =>
-                  prev.map((x) => (x.key === s.key ? { ...x, name } : x)),
-                )
-              }
-              onAcademicCodeChange={(academicCode) =>
-                setSubjects((prev) =>
-                  prev.map((x) => (x.key === s.key ? { ...x, academicCode } : x)),
-                )
-              }
-              onRemove={() =>
-                setSubjects(subjects.filter((x: SubjectDraft) => x.key !== s.key))
-              }
-            />
-          ))}
-        </div>
-      )}
-
-      {subjects.length === 0 && (
-        <p className="text-center text-sm text-text-3 font-semibold py-2">
-          Pick subjects from the catalog above to build this term's list.
-        </p>
-      )}
-
-      {/* Custom / ad-hoc — only when not in catalog */}
-      <div className="rounded-lg border border-dashed border-border bg-surface-2/40 overflow-hidden">
-        <button
-          type="button"
-          onClick={() => {
-            setShowCustomForm((v) => {
-              const opening = !v;
-              if (opening) {
-                setCodeTouched(false);
-                setDraft((d) =>
-                  withSuggestedCode({
-                    ...d,
-                    academicYear:
-                      deriveYearFromSemesterName(semesterName) || d.academicYear,
-                    department: filterBranch || d.department,
-                    subjectType:
-                      pickType === "OPEN_ELECTIVE" ? "OPEN_ELECTIVE" : d.subjectType,
-                    electiveGroupCode:
-                      pickType === "OPEN_ELECTIVE" && pickGroup
-                        ? pickGroup
-                        : d.electiveGroupCode,
-                  }),
-                );
-              }
-              return opening;
-            });
-          }}
-          className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left hover:bg-surface-2 transition-colors"
-        >
-          <span className="inline-flex items-center gap-2 text-xs font-semibold text-text-2">
-            <PenLine size={14} />
-            New subject not in catalog?
-          </span>
-          <ChevronRight
-            size={16}
-            className={`text-text-3 transition-transform ${showCustomForm ? "rotate-90" : ""}`}
-          />
-        </button>
-        {showCustomForm && (
-          <div className="px-5 pb-5 space-y-4 border-t border-border pt-4">
-            <p className="text-caption text-text-3 font-medium">
-              For one-off or new codes only — will be upserted into the catalog when you save.
-            </p>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <input
-                  className={inputClass}
-                  placeholder="Internal code (CS301)"
-                  value={draft.code}
-                  onChange={(e) => {
-                    setCodeTouched(true);
-                    setDraft({ ...draft, code: e.target.value.toUpperCase() });
-                  }}
-                />
-                {draft.subjectType === "OPEN_ELECTIVE" && !codeTouched && draft.code && (
-                  <p className="text-caption text-link font-semibold">
-                    Auto-suggested — edit if needed
-                  </p>
-                )}
-              </div>
-              <input
-                className={inputClass}
-                placeholder="Academic code (23CS301)"
-                value={draft.academicCode}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    academicCode: e.target.value.toUpperCase(),
-                  })
-                }
-              />
-              <input
-                className={inputClass}
-                placeholder="Subject name"
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <select
-                className={inputClass}
-                value={draft.department}
-                onChange={(e) => {
-                  const department = e.target.value;
-                  setDraft((d) =>
-                    codeTouched
-                      ? { ...d, department }
-                      : withSuggestedCode({ ...d, department }),
-                  );
-                }}
-              >
-                <option value="">Branch…</option>
-                {BRANCHES.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={inputClass}
-                value={draft.academicYear}
-                onChange={(e) => {
-                  const academicYear = e.target.value;
-                  setDraft((d) =>
-                    codeTouched
-                      ? { ...d, academicYear }
-                      : withSuggestedCode({ ...d, academicYear }),
-                  );
-                }}
-              >
-                {YEARS.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                min={0}
-                step={0.5}
-                className={inputClass}
-                placeholder="Credits"
-                value={draft.credits}
-                onChange={(e) =>
-                  setDraft({ ...draft, credits: e.target.value })
-                }
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
-              {SUBJECT_TYPES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    if (t.id === "OPEN_ELECTIVE" && !codeTouched) {
-                      setDraft((d) => withSuggestedCode({ ...d, subjectType: t.id }));
-                    } else {
-                      setDraft({ ...draft, subjectType: t.id });
-                    }
-                  }}
-                  className={`text-left px-3 py-2.5 rounded-xl border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
-                    draft.subjectType === t.id
-                      ? "border-border-strong bg-surface-2"
-                      : "border-border/70 bg-surface hover:border-border-strong"
-                  }`}
-                >
-                  <p className="text-xs font-semibold text-text">{t.label}</p>
-                  <p className="text-caption text-text-3 font-semibold">
-                    {t.hint}
-                  </p>
-                </button>
-              ))}
-            </div>
-            {isElective && (
-              <div>
-                <label className={labelClass}>Elective Group Code</label>
-                <input
-                  className={inputClass}
-                  placeholder="e.g. PE101"
-                  value={draft.electiveGroupCode}
-                  onChange={(e) => {
-                    const electiveGroupCode = e.target.value.toUpperCase();
-                    setDraft((d) =>
-                      codeTouched || d.subjectType !== "OPEN_ELECTIVE"
-                        ? { ...d, electiveGroupCode }
-                        : withSuggestedCode({ ...d, electiveGroupCode }),
-                    );
-                  }}
-                  list="group-codes"
-                />
-                <datalist id="group-codes">
-                  {groups.map((g: GroupDraft) => (
-                    <option key={g.key} value={g.groupCode} />
-                  ))}
-                </datalist>
-              </div>
-            )}
-            <Button type="button" onClick={addSubject}>
-              Add custom subject
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function SubjectRow({
-  s,
-  onRename,
-  onAcademicCodeChange,
-  onRemove,
-}: {
-  s: SubjectDraft;
-  onRename: (name: string) => void;
-  onAcademicCodeChange: (code: string) => void;
-  onRemove: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [editingCode, setEditingCode] = useState(false);
-  const [draftName, setDraftName] = useState(s.name);
-  const [draftAcademicCode, setDraftAcademicCode] = useState(s.academicCode);
-
-  useEffect(() => {
-    if (!editing) setDraftName(s.name);
-  }, [s.name, editing]);
-
-  useEffect(() => {
-    if (!editingCode) setDraftAcademicCode(s.academicCode);
-  }, [s.academicCode, editingCode]);
-
-  const commitRename = () => {
-    const trimmed = draftName.trim();
-    if (!trimmed) {
-      setDraftName(s.name);
-      setEditing(false);
-      return;
-    }
-    if (trimmed !== s.name) onRename(trimmed);
-    setEditing(false);
-  };
-
-  const cancelRename = () => {
-    setDraftName(s.name);
-    setEditing(false);
-  };
-
-  const commitAcademicCode = () => {
-    const trimmed = draftAcademicCode.trim().toUpperCase();
-    if (trimmed !== s.academicCode) onAcademicCodeChange(trimmed);
-    setEditingCode(false);
-  };
-
-  const cancelAcademicCode = () => {
-    setDraftAcademicCode(s.academicCode);
-    setEditingCode(false);
-  };
-
-  const typeTone: BadgeTone =
-    s.subjectType === "CORE"
-      ? "error"
-      : s.subjectType === "PE"
-        ? "success"
-        : s.subjectType === "OPEN_ELECTIVE"
-          ? "warning"
-          : "neutral";
-  return (
-    <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-surface px-4 py-3 group/row">
-      <div className="w-9 h-9 rounded-xl bg-surface-2 text-text-3 flex items-center justify-center shrink-0">
-        <BookOpen size={16} />
-      </div>
-      <div className="min-w-0 flex-1">
-        {editing ? (
-          <input
-            autoFocus
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-            onBlur={commitRename}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                commitRename();
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                cancelRename();
-              }
-            }}
-            className={cn(
-              inputClass,
-              "h-8 text-sm font-semibold text-text py-1",
-            )}
-            placeholder="Subject display name"
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="group/name flex items-center gap-1.5 min-w-0 max-w-full text-left rounded-md -ml-1 px-1 hover:bg-surface-2 transition-colors"
-            title="Rename for this semester"
-          >
-            <p className="text-sm font-semibold text-text truncate">{s.name}</p>
-            <Pencil
-              size={12}
-              className="shrink-0 text-text-3 opacity-0 group-hover/name:opacity-100 group-hover/row:opacity-60 transition-opacity"
-            />
-          </button>
-        )}
-        <p className="text-caption font-semibold text-text-3 mt-0.5">
-          <span className="font-mono">{s.code}</span>
-          {editingCode ? (
-            <span className="inline-flex items-center gap-1 ml-1">
-              · Academic:{" "}
-              <input
-                autoFocus
-                value={draftAcademicCode}
-                onChange={(e) => setDraftAcademicCode(e.target.value.toUpperCase())}
-                onBlur={commitAcademicCode}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    commitAcademicCode();
-                  }
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    cancelAcademicCode();
-                  }
-                }}
-                className={cn(inputClass, "inline w-28 h-6 text-caption font-mono py-0 px-1")}
-              />
-            </span>
-          ) : (
-            <>
-              {" "}
-              · Academic:{" "}
-              <button
-                type="button"
-                onClick={() => setEditingCode(true)}
-                className="font-mono text-text-2 hover:text-text underline-offset-2 hover:underline"
-              >
-                {s.academicCode || "set code"}
-              </button>
-            </>
-          )}
-          {" "}
-          · {s.department} · {s.academicYear} · {s.credits || 0}C
-          {s.electiveGroupCode ? ` · ${s.electiveGroupCode}` : ""}
-          {s.fromCatalog ? " · catalog" : " · custom"}
-        </p>
-      </div>
-      <Badge tone={typeTone}>{s.subjectType.replace("_", " ")}</Badge>
-      {!editing && (
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="p-2 rounded-lg text-text-3 hover:text-text hover:bg-surface-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0"
-          title="Rename"
-        >
-          <PenLine size={15} />
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={onRemove}
-        className="p-2 rounded-lg text-text-3 hover:text-error hover:bg-tint transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0"
-        title="Remove"
-      >
-        <Trash2 size={15} />
-      </button>
-    </div>
-  );
-}
-
-function ElectivesStep({ groups, setGroups, gDraft, setGDraft, addGroup }: any) {
-  return (
-    <div className="space-y-6">
-      <div className="rounded-lg border border-border/60 bg-tint/40 p-4 flex gap-3">
-        <CircleDot size={18} className="text-text-2 shrink-0 mt-0.5" />
-        <p className="text-dense font-medium leading-relaxed text-text">
-          Define groups students choose from. Tag elective subjects with the
-          matching group code on the previous step. Students must pick the
-          required number from each group.
-        </p>
-      </div>
-
-      <div className="rounded-lg border border-border/70 bg-surface p-5 space-y-4">
-        <p className="text-xs font-semibold text-text">
-          Add Elective Group
-        </p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3">
-          <input
-            className={inputClass}
-            placeholder="Group code (PE101)"
-            value={gDraft.groupCode}
-            onChange={(e) =>
-              setGDraft({ ...gDraft, groupCode: e.target.value.toUpperCase() })
-            }
-          />
-          <input
-            type="number"
-            min={1}
-            className={inputClass}
-            placeholder="Choose how many"
-            value={gDraft.selectionLimit}
-            onChange={(e) =>
-              setGDraft({ ...gDraft, selectionLimit: e.target.value })
-            }
-          />
-        </div>
-        <input
-          className={inputClass}
-          placeholder="Group name (Choose Physical Education Activity)"
-          value={gDraft.groupName}
-          onChange={(e) => setGDraft({ ...gDraft, groupName: e.target.value })}
-        />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3">
-          <select
-            className={inputClass}
-            value={gDraft.branch}
-            onChange={(e) => setGDraft({ ...gDraft, branch: e.target.value })}
-          >
-            <option value="ALL">All branches</option>
-            {BRANCHES.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-          <select
-            className={inputClass}
-            value={gDraft.academicYear}
-            onChange={(e) =>
-              setGDraft({ ...gDraft, academicYear: e.target.value })
-            }
-          >
-            <option value="">Any year</option>
-            {YEARS.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button type="button" onClick={addGroup}>
-          Add group
-        </Button>
-      </div>
-
-      {groups.length === 0 ? (
-        <p className="text-center text-sm text-text-3 font-semibold py-6">
-          No elective groups — only core subjects this term.
-        </p>
-      ) : (
-        <div className="space-y-2.5">
-          {groups.map((g: GroupDraft) => (
-            <div
-              key={g.key}
-              className="flex items-center gap-3 rounded-lg border border-border/70 bg-surface px-4 py-3"
-            >
-              <div className="w-9 h-9 rounded-xl bg-tint text-text-2 flex items-center justify-center shrink-0">
-                <Layers size={16} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-text truncate">
-                  {g.groupName}
-                </p>
-                <p className="text-caption font-semibold text-text-3">
-                  {g.groupCode} · {g.branch} · choose {g.selectionLimit}
-                  {g.academicYear ? ` · ${g.academicYear}` : ""}
-                </p>
-              </div>
-              <button
-                onClick={() =>
-                  setGroups(groups.filter((x: GroupDraft) => x.key !== g.key))
-                }
-                className="p-2 rounded-lg text-text-3 hover:text-error hover:bg-tint transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0"
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ReviewStep({
-  name,
-  academicYear,
-  batch,
-  program,
-  registrationStart,
-  registrationEnd,
-  subjects,
-  groups,
-}: any) {
-  const fmt = (d: string) =>
-    d ? new Date(d).toLocaleString("en-IN") : "Not set";
-  const core = subjects.filter((s: SubjectDraft) => s.subjectType === "CORE");
-  const electives = subjects.filter(
-    (s: SubjectDraft) => s.subjectType !== "CORE",
-  );
-  return (
-    <div className="space-y-5">
-      <div className="rounded-lg border border-border bg-surface p-6">
-        <p className="mb-1 text-caption text-text-3">
-          {program} {batch ? `· Batch ${batch}` : ""}{" "}
-          {academicYear ? `· ${academicYear}` : ""}
-        </p>
-        <h3 className="font-serif text-[24px] font-normal leading-8 tracking-[-0.01em] text-head">
-          {name || "Untitled Semester"}
-        </h3>
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-dense text-text-2">
-          <span className="flex items-center gap-1.5">
-            <BookOpen size={14} /> {subjects.length} subjects
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Layers size={14} /> {groups.length} elective groups
-          </span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3">
-        <div className="rounded-lg border border-border/70 bg-surface p-4">
-          <p className="text-caption font-semibold text-text-3 mb-1">
-            Registration Opens
-          </p>
-          <p className="text-sm font-semibold text-text">
-            {fmt(registrationStart)}
-          </p>
-        </div>
-        <div className="rounded-lg border border-border/70 bg-surface p-4">
-          <p className="text-caption font-semibold text-text-3 mb-1">
-            Registration Closes
-          </p>
-          <p className="text-sm font-semibold text-text">
-            {fmt(registrationEnd)}
-          </p>
-        </div>
-      </div>
-
-      <ReviewList title={`Core Subjects (${core.length})`} items={core} />
-      <ReviewList
-        title={`Elective / Choice Subjects (${electives.length})`}
-        items={electives}
-      />
-
-      <Alert tone="warning" title="What the actions do">
-        Save draft keeps editing later. Submit for review notifies the Dean and
-        locks the flow into the approval pipeline.
-      </Alert>
-    </div>
-  );
-}
-
-function ReviewList({ title, items }: { title: string; items: SubjectDraft[] }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="rounded-lg border border-border/70 bg-surface p-4">
-      <p className="text-xs font-semibold text-text-2 mb-3">
-        {title}
-      </p>
-      <div className="space-y-1.5">
-        {items.map((s) => (
-          <div
-            key={s.key}
-            className="flex items-center justify-between text-sm"
-          >
-            <span className="font-semibold text-text truncate">
-              {s.code} · {s.name}
-            </span>
-            <span className="text-caption font-semibold text-text-3 shrink-0 ml-3">
-              {s.department} · {s.credits || 0}C
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

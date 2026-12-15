@@ -9,26 +9,21 @@ import {
   isCacheStale,
 } from "../../utils/academicCache";
 
-import { AlertCircle, Download } from "lucide-react";
+import { AlertTriangle, Download } from "lucide-react";
 import { GET_GRADES, DOWNLOAD_GRADES } from "../../api/endpoints";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/Button";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { StatTile } from "@/components/ui/tile";
+import { RecordList, RecordRow } from "@/components/ui/record-list";
 import { Table, type TableColumn } from "@/components/ui/table";
-import { portalLabelClass, portalSelectClass } from "@/lib/portal-ui";
-
-// Helper function to truncate long text
+import { StatTile } from "@/components/ui/tile";
+import { portalSectionTitleClass } from "@/lib/portal-ui";
+import { SemesterSelect } from "@/components/academics/SemesterSelect";
 
 export default function GradeHub() {
   const user = useRecoilValue(student);
   const authLoading = useRecoilValue(studentAuthLoading);
-  // Hardcoded options as per requirements
-  const years = ["E1", "E2", "E3", "E4"];
-  const semesterOptions = ["Sem 1", "Sem 2"];
-
   const [selectedYear, setSelectedYear] = useState(user?.year || "E1");
   const [selectedSemester, setSelectedSemester] = useState("Sem 1");
 
@@ -134,14 +129,19 @@ export default function GradeHub() {
       }
 
       if (data.success && data.grades) {
+        const semesterSuffix = `${selectedYear}-${mappedSemester}`;
         const gpaDataObj =
           data.gpa?.[mappedSemester] ||
-          data.gpa?.[`${selectedYear}-${mappedSemester}`] ||
+          data.gpa?.[semesterSuffix] ||
+          Object.entries(data.gpa || {}).find(([key]) =>
+            key.endsWith(`-${semesterSuffix}`),
+          )?.[1] ||
           (Object.values(data.gpa || {})[0] as any);
         const extractedGPA = gpaDataObj ? gpaDataObj.gpa : data.cgpa || 0;
 
         const formattedGrades = data.grades.map((g: any) => ({
           subject: g.subject.name,
+          code: g.subject.code,
           credits: g.subject.credits,
           grade: pointToGrade(g.grade),
           points: g.grade,
@@ -152,49 +152,36 @@ export default function GradeHub() {
         }));
 
         const regularGrades = formattedGrades.filter(
-          (g: any) => g.attemptNumber === 1,
+          (g: any) => (g.attemptNumber ?? 1) === 1,
         );
 
-        const latestGradesMap = new Map();
+        // Only subjects that actually have a later attempt belong in the
+        // remedial table; the previous version repeated every subject here.
+        const latestRemedial = new Map<string, any>();
         formattedGrades.forEach((g: any) => {
-          const existing = latestGradesMap.get(g.subject);
-          if (!existing || g.attemptNumber > existing.attemptNumber) {
-            latestGradesMap.set(g.subject, g);
+          if (!g.isRemedial && (g.attemptNumber ?? 1) <= 1) return;
+          const existing = latestRemedial.get(g.subject);
+          if (
+            !existing ||
+            (g.attemptNumber ?? 1) > (existing.attemptNumber ?? 1)
+          ) {
+            latestRemedial.set(g.subject, g);
           }
         });
-        const hasRemedial = formattedGrades.some(
-          (g: any) => g.isRemedial || g.attemptNumber > 1,
-        );
-        const remedialGrades = hasRemedial
-          ? Array.from(latestGradesMap.values())
-          : [];
-        const gradeCounts: { [key: string]: number } = {};
-        formattedGrades.forEach((g: any) => {
-          gradeCounts[g.grade] = (gradeCounts[g.grade] || 0) + 1;
-        });
-
-        // Prepare data for pie chart
-        const pieChart = {
-          labels: Object.keys(gradeCounts),
-          data: Object.values(gradeCounts),
-        };
-
-        const barChart = formattedGrades.map((g: any) => ({
-          subject: g.subject,
-          points: g.points,
-        }));
+        const remedialGrades = Array.from(latestRemedial.values());
 
         const transformedData = {
           success: true,
           year: selectedYear,
           semester: selectedSemester,
+          semesterId: data.semesterId || `${selectedYear}-${mappedSemester}`,
           gpa: extractedGPA,
           cgpa: data.cgpa,
           totalBacklogs: data.totalBacklogs || 0,
+          totalCredits: data.totalCredits,
           regular: regularGrades,
           remedial: remedialGrades,
           calculation_details: formattedGrades,
-          visualization_data: { pieChart, barChart },
           motivational_messages: data.motivation || null,
         };
 
@@ -217,13 +204,18 @@ export default function GradeHub() {
             });
           }, 100);
         }
-
       } else {
         setError(data.msg || "No results found for this selection.");
         setGrades(null);
       }
     } catch (err: any) {
       console.error("Fetch grades error:", err);
+      if (!silent) {
+        setError(
+          "Results could not be loaded. Check your connection and try again.",
+        );
+        setGrades(null);
+      }
     } finally {
       isFetchingRef.current = false;
       if (!silent) setIsLoading(false);
@@ -247,6 +239,7 @@ export default function GradeHub() {
   type GradeRow = {
     id: string;
     subject: string;
+    code?: string;
     credits: number;
     grade: string;
     points: number;
@@ -261,14 +254,18 @@ export default function GradeHub() {
       cell: (row) => (
         <span className="font-medium text-head">
           {row.subject}
-          {row.attemptNumber && row.attemptNumber > 1 ? (
-            <Badge tone="neutral" className="ml-2">
-              Remedial
-            </Badge>
-          ) : null}
           <span className="mt-0.5 block text-small font-normal text-text-2 sm:hidden">
             {Number(row.credits).toFixed(1)} credits
           </span>
+        </span>
+      ),
+    },
+    {
+      id: "code",
+      header: "Subject code",
+      cell: (row) => (
+        <span className="font-mono text-small text-text-2">
+          {row.code || "—"}
         </span>
       ),
     },
@@ -279,22 +276,28 @@ export default function GradeHub() {
       cell: (row) => Number(row.credits).toFixed(1),
     },
     {
+      id: "points",
+      header: "Points",
+      numeric: true,
+      cell: (row) =>
+        Number.isFinite(Number(row.points)) ? Number(row.points) : "—",
+    },
+    {
       id: "grade",
       header: "Grade",
       numeric: true,
       meta: true,
-      cell: (row) => row.grade,
-    },
-    {
-      id: "status",
-      header: "Status",
-      meta: true,
-      cell: (row) =>
-        row.grade === "R" ? (
-          <Badge tone="error">Fail</Badge>
-        ) : (
-          <Badge tone="success">Pass</Badge>
-        ),
+      cell: (row) => (
+        <span
+          className={
+            row.grade === "R"
+              ? "font-semibold text-error"
+              : "font-semibold text-navy-900"
+          }
+        >
+          {row.grade}
+        </span>
+      ),
     },
   ];
 
@@ -302,6 +305,7 @@ export default function GradeHub() {
     (items || []).map((item, index) => ({
       id: `${prefix}-${index}`,
       subject: item.subject,
+      code: item.code,
       credits: item.credits,
       grade: item.grade,
       points: item.points,
@@ -311,184 +315,203 @@ export default function GradeHub() {
   const formatGpa = (value: unknown) =>
     value !== null && value !== undefined ? Number(value).toFixed(2) : "N/A";
 
+  const selectedSemesterId =
+    grades?.semesterId ||
+    `${selectedYear}-${selectedSemester === "Sem 1" ? "SEM-1" : "SEM-2"}`;
+
+  const downloadReport = async (reportType: "REGULAR" | "REMEDIAL") => {
+    if (!userUsername) return;
+    const prefix = reportType === "REGULAR" ? "Full" : "Remedial";
+    await downloadFile(
+      DOWNLOAD_GRADES(selectedSemesterId),
+      `${prefix}_Grades_${userUsername}_${selectedSemesterId}.pdf`,
+      { studentId: userUsername, reportType },
+    );
+  };
+
+  const semesterCredits = (grades?.regular || []).reduce(
+    (sum: number, item: any) => sum + (Number(item.credits) || 0),
+    0,
+  );
+  const semesterNumber: 1 | 2 = selectedSemester === "Sem 2" ? 2 : 1;
+
+  const subjectCount = grades?.calculation_details
+    ? new Set(grades.calculation_details.map((grade: any) => grade.subject))
+        .size
+    : 0;
+  const activeBacklogs = Number(grades?.totalBacklogs || 0);
+
   return (
-    <div>
-      <PageHeader
-        title="Results"
-        meta="Semester grades, SGPA, and CGPA."
-        action={
+    <div className="space-y-6">
+      <PageHeader title="Results" meta="Semester grades, SGPA, and CGPA." />
+
+      <section className="border-y border-border py-5">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <SemesterSelect
+            id="results-semester"
+            year={selectedYear}
+            semester={semesterNumber}
+            currentYear={userYear}
+            onChange={(year, semester) => {
+              setSelectedYear(year);
+              setSelectedSemester(semester === 2 ? "Sem 2" : "Sem 1");
+              setResultsFetched(false);
+              setError("");
+            }}
+          />
           <Button
             variant={userUsername ? "primary" : "outline"}
             onClick={() => handleFetchResults()}
             isLoading={isLoading}
             disabled={isLoading || !userUsername}
+            className="w-full sm:w-auto"
           >
             {isLoading ? "Fetching…" : "Get results"}
           </Button>
-        }
-      />
-      {/* Selection Criteria */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className={portalLabelClass} htmlFor="results-year">
-            Academic Year
-          </label>
-          <select
-            id="results-year"
-            value={selectedYear}
-            onChange={(event) => {
-              setSelectedYear(event.target.value);
-              setResultsFetched(false);
-            }}
-            className={portalSelectClass}
-          >
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
         </div>
-        <div>
-          <label className={portalLabelClass} htmlFor="results-semester">
-            Semester
-          </label>
-          <select
-            id="results-semester"
-            value={selectedSemester}
-            onChange={(event) => {
-              setSelectedSemester(event.target.value);
-              setResultsFetched(false);
-            }}
-            className={portalSelectClass}
-          >
-            {semesterOptions.map((semester) => (
-              <option key={semester} value={semester}>
-                {semester}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      {/* Loading State in Display Section */}
+      </section>
+
       {isLoading && !grades ? (
         <div className="space-y-3" aria-hidden>
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-11 w-full" />
+          <div className="grid gap-4 sm:grid-cols-2 min-[821px]:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <Skeleton key={index} className="h-[148px] w-full rounded-lg" />
+            ))}
+          </div>
           {Array.from({ length: 5 }).map((_, index) => (
             <Skeleton key={index} className="h-14 w-full" />
           ))}
         </div>
       ) : error ? (
-        <EmptyState title="Results unavailable" body={error} />
+        <EmptyState tone="error" title="Results unavailable" body={error} />
       ) : !userUsername && !resultsFetched ? (
-        /* Not Logged In State - only show AFTER /me has resolved */
         <EmptyState
           title="Sign in to view results"
           body="Sign in with your university ID to see semester grades."
         />
       ) : !resultsFetched || !grades ? (
-        /* Empty State - only show after /me has resolved */
         <EmptyState
           title="Choose a semester"
-          body='Select an academic year and semester above, then click "Get Results" to see your grades.'
+          body="Pick a semester above, then get results."
         />
-      ) : !grades.calculation_details || grades.calculation_details.length === 0 ? (
+      ) : !grades.calculation_details ||
+        grades.calculation_details.length === 0 ? (
         <EmptyState
-          title="No Results Available"
-          body="Calculated records for this semester are not yet finalized. Please check back later or contact your department."
+          title="No results available"
+          body="Records for this semester are not finalized yet. Check back later or contact your department."
         />
       ) : (
-        /* Results Section */
-        <div ref={resultsRef} className="space-y-8">
-          {/* GPA Display - Centered below table */}
-          <div className="grid gap-4 sm:grid-cols-2 min-[1100px]:grid-cols-4">
-            {/* SGPA Section */}
-            <StatTile label="SGPA" value={formatGpa(grades.gpa)} />
-            {/* CGPA Section */}
-            <StatTile label="CGPA" value={formatGpa(grades.cgpa)} />
-            {/* Backlogs Section */}
-            {grades.totalBacklogs !== undefined && grades.totalBacklogs > 0 ? (
-              <StatTile
-                label="Active Backlogs"
-                value={grades.totalBacklogs}
-                status="error"
-                icon={AlertCircle}
-                line="Not passed"
-              />
-            ) : null}
-          </div>
-          {/* Results Header */}
-          <div className="flex flex-wrap items-end justify-between gap-3 border-t border-border pt-8">
-            <h2 className="font-serif text-2xl font-normal leading-8 text-head">
-              {grades.year} / {grades.semester}
+        <div ref={resultsRef} className="space-y-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className={portalSectionTitleClass}>
+              {grades.year} · Semester {grades.semester === "Sem 2" ? 2 : 1}
             </h2>
-            {grades.calculation_details?.length > 0 ? (
-              <Button
-                variant="outline"
-                size="compact"
-                onClick={async () => {
-                  const mappedSemester = selectedSemester === "Sem 1" ? "SEM-1" : "SEM-2";
-                  const semId = `${selectedYear}-${mappedSemester}`;
-                  await downloadFile(
-                    DOWNLOAD_GRADES(semId),
-                    `Full_Grades_${userUsername}_${semId}.pdf`,
-                    { studentId: userUsername, reportType: "REGULAR" },
-                  );
-                }}
-              >
-                <Download size={16} aria-hidden />
-                Download PDF
-              </Button>
-            ) : null}
+            <p className="text-dense text-text-2">
+              {subjectCount} {subjectCount === 1 ? "subject" : "subjects"}
+            </p>
           </div>
-          {/* Regular Section */}
+
+          <div className="grid grid-cols-2 gap-3 min-[821px]:grid-cols-4 min-[821px]:gap-4">
+            <StatTile
+              label="SGPA"
+              value={formatGpa(grades.gpa)}
+              line="This semester"
+            />
+            <StatTile
+              label="CGPA"
+              value={formatGpa(grades.cgpa)}
+              line="All semesters so far"
+            />
+            <StatTile
+              label="Credits"
+              value={
+                Number.isInteger(semesterCredits)
+                  ? semesterCredits
+                  : semesterCredits.toFixed(1)
+              }
+              line="Regular subjects this semester"
+            />
+            <StatTile
+              label="Backlogs"
+              value={activeBacklogs}
+              line={
+                activeBacklogs > 0
+                  ? "Clear these in remedial exams"
+                  : "None pending"
+              }
+              status={activeBacklogs > 0 ? "warning" : undefined}
+              icon={activeBacklogs > 0 ? AlertTriangle : undefined}
+            />
+          </div>
+
           {grades.regular?.length > 0 ? (
-            <section className="space-y-3 border-t border-border pt-8">
-              <h2 className="font-serif text-2xl font-normal leading-8 text-head">
-                Regular results
-              </h2>
-              <Table
-                columns={gradeColumns}
-                rows={toRows(grades.regular, "regular")}
-                getRowId={(row) => row.id}
-              />
-            </section>
-          ) : null}
-          {/* Remedial Section */}
-          {grades.remedial?.length > 0 ? (
-            <section className="space-y-3 border-t border-border pt-8">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <h2 className="font-serif text-2xl font-normal leading-8 text-head">
-                  Remedial results
-                </h2>
+            <section className="overflow-hidden rounded-lg border border-navy-100 bg-surface">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-4 py-3 sm:px-5">
+                <h3 className={portalSectionTitleClass}>Regular results</h3>
                 <Button
                   variant="outline"
                   size="compact"
-                  onClick={async () => {
-                    const mappedSemester = selectedSemester === "Sem 1" ? "SEM-1" : "SEM-2";
-                    const semId = `${selectedYear}-${mappedSemester}`;
-                    await downloadFile(
-                      DOWNLOAD_GRADES(semId),
-                      `Remedial_Grades_${userUsername}_${semId}.pdf`,
-                      { studentId: userUsername, reportType: "REMEDIAL" },
-                    );
-                  }}
+                  onClick={() => downloadReport("REGULAR")}
                 >
                   <Download size={16} aria-hidden />
-                  Output Remedial PDF
+                  Download PDF
                 </Button>
               </div>
-              <Table
-                columns={gradeColumns}
-                rows={toRows(grades.remedial, "remedial")}
-                getRowId={(row) => row.id}
-              />
+              <RecordList>
+                {toRows(grades.regular, "regular").map((row) => (
+                  <RecordRow
+                    key={row.id}
+                    title={row.subject}
+                    sub={`${Number(row.credits).toFixed(1)} credits${row.code ? ` · ${row.code}` : ""}`}
+                    value={row.grade}
+                    tone={row.grade === "R" ? "error" : undefined}
+                  />
+                ))}
+              </RecordList>
+              <div className="hidden sm:block">
+                <Table
+                  tone="navy"
+                  columns={gradeColumns}
+                  rows={toRows(grades.regular, "regular")}
+                  getRowId={(row) => row.id}
+                />
+              </div>
             </section>
           ) : null}
-          {/* Function to cycle through motivational messages */}
-          {grades.motivational_messages ? (
-            <p className="text-body text-text-2">"{grades.motivational_messages}"</p>
+
+          {grades.remedial?.length > 0 ? (
+            <section className="overflow-hidden rounded-lg border border-navy-100 bg-surface">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy-100 px-4 py-3 sm:px-5">
+                <h3 className={portalSectionTitleClass}>Remedial results</h3>
+                <Button
+                  variant="outline"
+                  size="compact"
+                  onClick={() => downloadReport("REMEDIAL")}
+                >
+                  <Download size={16} aria-hidden />
+                  Download remedial PDF
+                </Button>
+              </div>
+              <RecordList>
+                {toRows(grades.remedial, "remedial").map((row) => (
+                  <RecordRow
+                    key={row.id}
+                    title={row.subject}
+                    sub={`${Number(row.credits).toFixed(1)} credits${row.code ? ` · ${row.code}` : ""}`}
+                    value={row.grade}
+                    tone={row.grade === "R" ? "error" : undefined}
+                  />
+                ))}
+              </RecordList>
+              <div className="hidden sm:block">
+                <Table
+                  tone="navy"
+                  columns={gradeColumns}
+                  rows={toRows(grades.remedial, "remedial")}
+                  getRowId={(row) => row.id}
+                />
+              </div>
+            </section>
           ) : null}
         </div>
       )}

@@ -18,7 +18,7 @@ SECRET_NAME="${SECRET_NAME:-uniz-secrets}"
 NAMESPACE="${NAMESPACE:-default}"
 # Host Postgres publishes: 127.0.0.1 + 10.42.0.1 (cni0). Pods must use cni0.
 POD_PG_HOST="${POD_PG_HOST:-10.42.0.1}"
-PUBLIC_IP="${VPS_IP:-76.13.241.174}"
+PUBLIC_IP="${VPS_IP:?Set VPS_IP to the VPS public address}"
 
 DECRYPTED=""
 TMP=""

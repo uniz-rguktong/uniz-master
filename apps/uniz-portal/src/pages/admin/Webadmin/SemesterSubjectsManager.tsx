@@ -12,6 +12,7 @@ import { apiClient } from "../../../api/apiClient";
 import { BASE_URL, DEAN_REVIEW } from "../../../api/endpoints";
 import { SectionHeader } from "../../../components/admin/SectionHeader";
 import { AdminDialog } from "../../../components/admin/AdminDialog";
+import { SemesterSubjectImportPanel } from "./SemesterSubjectImport";
 import { cn } from "../../../utils/cn";
 import { toast } from "@/utils/toast-ref";
 import { ENGINEERING_BRANCH_OPTIONS } from "@/constants/branches";
@@ -197,6 +198,15 @@ export default function SemesterSubjectsManager({
         title="Edit subject codes & names"
         subtitle={`Set official academic codes for ${semester.name}. Internal codes stay fixed for system use.`}
       />
+
+      <div className={cn(adminCardClass, "space-y-4 p-5")}>
+        <div>
+          <h2 className="font-semibold text-text">
+            Import subjects from CSV or Excel
+          </h2>
+        </div>
+        <SemesterSubjectImportPanel semester={semester} onSubmitted={onBack} />
+      </div>
 
       <div className={cn(adminCardClass, "p-5 space-y-4")}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">

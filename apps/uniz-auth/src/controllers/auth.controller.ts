@@ -1,5 +1,4 @@
 import { Request, Response } from "express";
-import axios from "axios";
 import { prisma } from "../utils/prisma";
 import { signToken, verifyToken } from "../utils/token.util";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
@@ -33,6 +32,7 @@ import {
   isIssuedPasswordTemplate,
 } from "../utils/password.util";
 import { ErrorCode } from "../shared/error-codes";
+import { sanitizeLog } from "@uniz/shared";
 import { UserRole, ADMIN_ROLES } from "../shared/roles.enum";
 import {
   accessRole,
@@ -42,118 +42,12 @@ import {
 } from "@uniz/shared";
 import { UAParser } from "ua-parser-js";
 import { verifyTurnstileToken } from "../utils/turnstile.util";
-
-function getUserServiceBase(): string {
-  const rawUserUrl = (
-    process.env.USER_SERVICE_URL || "http://localhost:3002"
-  ).trim();
-  return rawUserUrl.endsWith("/health") ? rawUserUrl.slice(0, -7) : rawUserUrl;
-}
-
-async function resolveUsernameFromEmail(email: string): Promise<string | null> {
-  const USER_SERVICE = getUserServiceBase();
-  const INTERNAL_SECRET = (process.env.INTERNAL_SECRET || "uniz-core").trim();
-
-  try {
-    const res = await axios.get(`${USER_SERVICE}/internal/resolve-login`, {
-      params: { email: email.trim().toLowerCase() },
-      headers: { "x-internal-secret": INTERNAL_SECRET },
-      timeout: 3000,
-    });
-    if (res.data?.username) {
-      return String(res.data.username).trim();
-    }
-  } catch (e) {
-    // Fall through — caller treats unresolved email as invalid credentials
-  }
-  return null;
-}
-
-function inferDepartmentFromUsername(uname: string): string {
-  const parts = uname.toUpperCase().split("_");
-  const commonBranches = [
-    "CSE",
-    "ECE",
-    "ME",
-    "CE",
-    "MME",
-    "CHEM",
-    "EEE",
-    "CIVIL",
-    "MET",
-    "MEC",
-  ];
-  if (parts.length > 1) {
-    const lastPart = parts[parts.length - 1];
-    if (commonBranches.includes(lastPart)) return lastPart;
-  }
-  return "";
-}
-
-const DEPARTMENT_LOOKUP_MS = 500;
-
-/** Cap user-service lookup so login is not blocked on slow profile fetches. */
-async function resolveDepartmentForLogin(
-  normalizedUsername: string,
-  role: UserRole,
-): Promise<string> {
-  const inferred = inferDepartmentFromUsername(normalizedUsername);
-  const USER_SERVICE = getUserServiceBase();
-  const INTERNAL_SECRET = (process.env.INTERNAL_SECRET || "uniz-core").trim();
-
-  // Department rarely changes per user — cache it so we don't hit user-service
-  // on every login. Cache non-empty results for 1h, unknowns briefly.
-  const cacheKey = `login:dept:${normalizedUsername}`;
-  try {
-    const cached = await redis.get(cacheKey);
-    if (cached) return cached;
-  } catch {
-    /* Redis optional */
-  }
-
-  const endpoints =
-    role === UserRole.STUDENT
-      ? [`student/${normalizedUsername}`]
-      : [`faculty/${normalizedUsername}`, `admin/${normalizedUsername}`];
-
-  const lookup = async (): Promise<string> => {
-    for (const endpoint of endpoints) {
-      try {
-        const userRes = await axios.get(`${USER_SERVICE}/admin/${endpoint}`, {
-          headers: { "x-internal-secret": INTERNAL_SECRET },
-          timeout: DEPARTMENT_LOOKUP_MS,
-        });
-        const data =
-          userRes.data?.student ||
-          userRes.data?.faculty ||
-          userRes.data?.data ||
-          userRes.data;
-        const foundDept = data?.department || data?.branch;
-        if (foundDept) return foundDept;
-      } catch {
-        /* try next endpoint */
-      }
-    }
-    return "";
-  };
-
-  const fromService = await Promise.race([
-    lookup(),
-    new Promise<string>((resolve) =>
-      setTimeout(() => resolve(""), DEPARTMENT_LOOKUP_MS),
-    ),
-  ]);
-
-  const resolved = fromService || inferred;
-  try {
-    // Only cache a resolved department from the service; don't pin a fallback
-    // guess for long in case the profile lookup was just slow.
-    if (fromService) await redis.setex(cacheKey, 3600, resolved);
-  } catch {
-    /* Redis optional */
-  }
-  return resolved;
-}
+import {
+  resolveDepartmentForLogin,
+  resolveUsernameFromEmail,
+} from "../utils/department.util";
+import { startLoginSession } from "../utils/session.util";
+import { loginResponsePayload } from "../utils/login-response.util";
 
 const CAMPUS_MAIL_DOMAIN = "rguktong.ac.in";
 
@@ -250,7 +144,8 @@ export const login = async (req: Request, res: Response) => {
 
     if (user.isDisabled) {
       console.warn(
-        `[AUTH-LOGIN] ⛔ Login blocked for suspended user: ${user.username}`,
+        "[AUTH-LOGIN] ⛔ Login blocked for suspended user: %s",
+        user.username,
       );
       return res.status(403).json({
         code: "AUTH_SUSPENDED",
@@ -281,32 +176,26 @@ export const login = async (req: Request, res: Response) => {
       email,
     });
 
-    const token = signToken({
-      id: user.id,
-      username: normalizedUsername,
-      role: grantedRole as UserRole,
-      email,
-      department,
-      tokenVersion: user.tokenVersion ?? 0,
-      iat: Math.floor(Date.now() / 1000),
-      exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60,
-    });
+    const token = (
+      await startLoginSession({
+        user: {
+          id: user.id,
+          username: normalizedUsername,
+          role: grantedRole,
+          tokenVersion: user.tokenVersion,
+        },
+        claims: { email, department },
+        req,
+      })
+    ).token;
 
-    const response: any = {
-      success: true,
+    const response = loginResponsePayload({
       token,
       role: grantedRole,
       username: normalizedUsername,
       mustChangePassword: Boolean(user.mustChangePassword),
-    };
-
-    if (user.role === UserRole.STUDENT) {
-      response.student_token = token;
-    } else {
-      // All non-student roles (faculty, hod, dean, webadmin, etc.) get admin_token
-      // since they all log in via the admin portal
-      response.admin_token = token;
-    }
+      isStudent: user.role === UserRole.STUDENT,
+    });
 
     // Parse User-Agent for device info
     const uaString = req.headers["user-agent"];
@@ -399,7 +288,7 @@ export const requestOtp = async (req: Request, res: Response) => {
       });
     }
 
-    console.log(`[AUTH] OTP email queued for ${username}.`);
+    console.log("[AUTH] OTP email queued for %s.", username);
     return res.json({
       success: true,
       deliveryMethod: "email",
@@ -746,10 +635,7 @@ export const changePassword = async (
       });
     }
 
-    if (
-      confirmPassword !== undefined &&
-      confirmPassword !== newPassword
-    ) {
+    if (confirmPassword !== undefined && confirmPassword !== newPassword) {
       return res.status(400).json({
         code: "VALIDATION_ERROR",
         message: "New passwords do not match.",
@@ -787,9 +673,10 @@ export const changePassword = async (
     // Verify current password
     // The forced screen has no current-password field: the login just proved it.
     if (currentPassword) {
-      const isValid = await comparePassword(
+      const isValid = await comparePasswordForUser(
         currentPassword,
         targetUser.passwordHash,
+        targetUser.username,
       );
       if (!isValid) {
         return res.status(401).json({
@@ -907,7 +794,9 @@ export const toggleSuspension = async (
 
     // Log notification (Actual email util could be called here)
     console.log(
-      `[AUTH] Student ${targetUser.username} suspension status set to: ${suspended}`,
+      "[AUTH] Student %s suspension status set to: %s",
+      sanitizeLog(targetUser.username),
+      suspended ? "true" : "false",
     );
 
     return res.json({
@@ -959,9 +848,10 @@ export const adminResetPassword = async (req: Request, res: Response) => {
 
     // Send password change notification email as a courtesy
     if (!username.startsWith("O") && !username.startsWith("o")) {
-      sendPasswordChangeNotification(deliveryEmailFor(user), user.username).catch(
-        () => {},
-      );
+      sendPasswordChangeNotification(
+        deliveryEmailFor(user),
+        user.username,
+      ).catch(() => {});
     }
 
     return res.json({
@@ -1054,7 +944,9 @@ export const signup = async (req: Request, res: Response) => {
         role: role || UserRole.STUDENT,
         realEmail,
         mustChangePassword:
-          String(username || "").trim().toLowerCase() !== "webadmin" &&
+          String(username || "")
+            .trim()
+            .toLowerCase() !== "webadmin" &&
           isIssuedPasswordTemplate(password, username),
       },
     });
@@ -1176,13 +1068,16 @@ export const globalAdminResetPassword = async (
       targetUser.username,
     ).catch((err) => {
       console.error(
-        `[AUTH] Background notification failed for ${targetUser.username}:`,
+        "[AUTH] Background notification failed for %s:",
+        targetUser.username,
         err.message,
       );
     });
 
     console.log(
-      `[AUTH] [ADMIN-RESET] Webadmin (${requester.username}) reset password for: ${targetUser.username}`,
+      "[AUTH] [ADMIN-RESET] Webadmin (%s) reset password for: %s",
+      requester.username,
+      targetUser.username,
     );
 
     return res.json({
@@ -1227,7 +1122,9 @@ export const getUserStatus = async (req: Request, res: Response) => {
     }
 
     console.log(
-      `[AUTH-INTERNAL] Providing status for ${user.username} (Disabled: ${user.isDisabled})`,
+      "[AUTH-INTERNAL] Providing status for %s (Disabled: %s)",
+      user.username,
+      user.isDisabled,
     );
 
     return res.json({
@@ -1243,8 +1140,9 @@ export const getUserStatus = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error(
-      `[AUTH-INTERNAL] Error fetching user status for ${id}:`,
-      error.message,
+      "[AUTH-INTERNAL] Error fetching user status for %s:",
+      sanitizeLog(id),
+      sanitizeLog(error.message),
     );
     return res.status(500).json({
       success: false,
@@ -1293,8 +1191,9 @@ export const deleteUserByUsername = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error(
-      `[AUTH-INTERNAL] Delete user failed for ${username}:`,
-      error.message,
+      "[AUTH-INTERNAL] Delete user failed for %s:",
+      sanitizeLog(username),
+      sanitizeLog(error.message),
     );
     return res.status(500).json({
       success: false,

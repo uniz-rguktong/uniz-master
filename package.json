@@ -15,7 +15,7 @@
     "format:check": "prettier --check \"packages/uniz-shared/src/**/*.{ts,js}\" \"packages/uniz-shared/test/**/*.{cjs,js}\" --ignore-path .prettierignore",
     "lint": "npm run lint -w uniz-landing --if-present",
     "typecheck": "npm run typecheck -w uniz --if-present",
-    "test": "npm run test -w @uniz/shared --if-present && npm run test -w uniz --if-present && npm run test -w uniz-landing --if-present && node --test scripts/ops/login-revamp.test.js",
+    "test": "npm run test -w @uniz/shared --if-present && npm run test -w uniz --if-present && npm run test -w uniz-landing --if-present && node --test scripts/ops/login-revamp.test.js scripts/ops/import-students.test.js",
     "install:all": "npm install",
     "setup": "cp secrets.env.example secrets.env && npm run vault:sync",
     "dev": "concurrently -n \"GATEWAY,AUTH,USER,PORTAL\" -c \"cyan,magenta,blue,yellow\" \"npm run dev -w uniz-production-gateway\" \"npm run dev -w uniz-auth-service\" \"npm run dev -w uniz-user-service\" \"npm run dev -w uniz\"",
@@ -43,9 +43,10 @@
     "vault:vps:list": "bash ./scripts/ops/vps-vault.sh list",
     "vault:vps:show": "bash ./scripts/ops/vps-vault.sh show",
     "vault:vps:status": "bash ./scripts/ops/vps-vault.sh status",
+    "import:students": "node scripts/ops/import-students.js",
     "sem-reg:dry-run": "TS_NODE_TRANSPILE_ONLY=1 ts-node --compiler-options '{\"module\":\"commonjs\"}' scripts/ops/import-sem-reg.ts",
     "sem-reg:import:local": "TS_NODE_TRANSPILE_ONLY=1 ts-node --compiler-options '{\"module\":\"commonjs\"}' scripts/ops/import-sem-reg.ts --apply --approve",
-    "watch": "ssh -t -o StrictHostKeyChecking=no root@${VPS_HOST:-76.13.241.174} \"watch -n 1 'kubectl get hpa; echo; kubectl get pods'\"",
+    "watch": "ssh -t -o StrictHostKeyChecking=no ${VPS_USER:-root}@${VPS_HOST:?Set VPS_HOST to the VPS hostname or IP} \"watch -n 1 'kubectl get hpa; echo; kubectl get pods'\"",
     "smoke": "bash ./scripts/ops/post-deploy-smoke.sh",
     "audit:responsive": "node scripts/responsive-audit/audit.mjs",
     "hpa:drill": "CONFIRM=1 bash ./scripts/ops/test-hpa-autoscale.sh",
@@ -59,7 +60,7 @@
   "dependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/pg": "^8.23.1",
-    "axios": "^1.18.1",
+    "axios": "^1.20.0",
     "bcrypt": "^6.0.0",
     "colors": "^1.4.0",
     "exceljs": "^4.4.0",
@@ -76,38 +77,42 @@
     "typescript": "^5.5.3"
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-arm64-musl": "4.68.7",
-    "@rollup/rollup-linux-x64-gnu": "4.68.7",
-    "@rollup/rollup-linux-x64-musl": "4.68.7"
+    "@rollup/rollup-linux-arm64-musl": "4.70.0",
+    "@rollup/rollup-linux-x64-gnu": "4.70.0",
+    "@rollup/rollup-linux-x64-musl": "4.70.0"
   },
   "overrides": {
     "undici": "^6.22.1",
-    "path-to-regexp": "^6.3.0",
-    "tar": "^7.5.17",
+    "tar": "8.0.2",
     "@mapbox/node-pre-gyp": {
       "tar": "^7.5.17"
     },
     "@vercel/node": {
       "path-to-regexp": "^6.3.0"
     },
-    "minimatch": "^10.2.3",
-    "glob": "^10.3.10",
-    "axios": "^1.18.1",
+    "minimatch": "^11.0.1",
+    "glob": "^14.0.2",
+    "katex": "^0.18.2",
+    "axios": "^1.20.0",
     "form-data": "^4.0.6",
-    "follow-redirects": "^1.15.11",
+    "follow-redirects": "^1.16.2",
     "uuid": "^11.1.1",
     "bcrypt": "^6.0.0",
-    "vite": "^7.3.6",
+    "vite": "^7.3.7",
     "esbuild": "^0.28.1",
     "launch-editor": "^2.14.1",
     "vitepress": {
-      "vite": "6.4.3",
+      "vite": "6.4.5",
       "esbuild": "0.28.1"
     },
     "uniz": {
       "tailwindcss": "3.4.15",
       "@types/react": "18.3.12",
       "@types/react-dom": "18.3.1"
-    }
+    },
+    "cross-spawn": "^7.1.2",
+    "unzipper": "^0.12.4",
+    "effect": "^3.22.1",
+    "deepmerge-ts": "^8.0.0"
   }
 }

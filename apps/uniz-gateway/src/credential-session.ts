@@ -4,7 +4,9 @@ import {
   JwtPayloadSchema,
   decodeCredentialStatus,
   encodeCredentialStatus,
+  rejectRevokedSession,
   rejectStaleSession,
+  sessionRevocationKey,
   type CredentialStatusSnapshot,
   type SessionRejection,
 } from "@uniz/shared";
@@ -62,6 +64,25 @@ export async function enforceCredentialSession(
   const parsed = JwtPayloadSchema.safeParse(payload);
   if (!parsed.success || !parsed.data.id) return false;
   if (parsed.data.role === "system_reset_intent") return false;
+
+  if (parsed.data.jti) {
+    let revoked = false;
+    try {
+      revoked = Boolean(
+        await deps.redis.get(sessionRevocationKey(parsed.data.jti)),
+      );
+    } catch {
+      /* Redis optional: fail open, tokenVersion still applies below. */
+    }
+    const rejection = rejectRevokedSession(parsed.data.jti, revoked);
+    if (rejection) {
+      res.status(rejection.status).json({
+        code: rejection.code,
+        message: rejection.message,
+      });
+      return true;
+    }
+  }
 
   const status = await loadStatus(parsed.data.id, deps);
   if (!status) return false;

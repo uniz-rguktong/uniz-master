@@ -234,7 +234,7 @@ Phase 1 (docs)  →  Phase 2 (health aggregate)  →  Phase 3 (cron map)  →  P
 
 ## Related Infrastructure Context (2026-06-26)
 
-- VPS: `root@76.13.241.174`, repo at `/root/uniz-master-main`
+- VPS: `root@<vps-host>, repo at `/root/uniz-master-main`
 - Cloudflare Tunnel: `uniz-vps` (healthy); main hosts proxied via tunnel
 - Deploy: self-hosted GitHub Actions runner on VPS (`self-hosted, linux, uniz-vps`)
 - `www.*` nested hosts may still need Total TLS for edge SSL

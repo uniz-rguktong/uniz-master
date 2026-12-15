@@ -5,7 +5,9 @@ import { Student } from "../types";
 // Initialised from localStorage so we know a token exists and the call is in flight.
 export const studentAuthLoading = atom<boolean>({
   key: "studentAuthLoading",
-  default: !!localStorage.getItem("student_token"),
+  default:
+    typeof localStorage !== "undefined" &&
+    !!localStorage.getItem("student_token"),
 });
 
 export const studentProfileError = atom<string | null>({

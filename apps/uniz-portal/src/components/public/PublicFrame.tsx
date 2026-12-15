@@ -52,7 +52,15 @@ export function PublicFooter() {
       </div>
       <div className="border-t border-navy-700">
         <p className="mx-auto w-full max-w-[1232px] px-5 py-5 text-small text-navy-300 min-[821px]:px-10">
-          © {new Date().getFullYear()} uniZ · RGUKT Ongole
+          © {new Date().getFullYear()} uniZ · RGUKT Ongole ·{" "}
+          <a
+            href="https://gradelite.sreecharandesu.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-white hover:underline"
+          >
+            Powered by Gradelite
+          </a>
         </p>
       </div>
     </footer>

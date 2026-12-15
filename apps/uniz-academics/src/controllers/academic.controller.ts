@@ -5,6 +5,7 @@ import axios from "axios";
 import prisma from "../utils/prisma.util";
 import { invalidateStudentAcademicCaches } from "../utils/student-cache.util";
 import { ErrorCode } from "../shared/error-codes";
+import { sanitizeLog } from "@uniz/shared";
 
 const GATEWAY_URL = (
   (process.env.DOCKER_ENV === "true"
@@ -24,6 +25,12 @@ const getInternalHeaders = () => ({
 });
 
 import { mapGradeToPoint, getGpaDialogue } from "../utils/helpers.util";
+import {
+  matchesSemesterSelection,
+  semesterRank,
+  semesterRankFromSelection,
+  summarizeGrades,
+} from "../utils/grades.util";
 import { setNoStore } from "../utils/http.util";
 import {
   buildSubjectSnapshot,
@@ -121,7 +128,8 @@ export const getUploadProgress = async (
 
         if (isStuck) {
           console.log(
-            `[Academics] 🚨 Job ${uploadId} appears stuck. Jump-starting via Progress Poll (Direct)...`,
+            "[Academics] 🚨 Job %s appears stuck. Jump-starting via Progress Poll (Direct)...",
+            sanitizeLog(uploadId),
           );
           // Fire and forget direct call to prevent blocking the user
           // Using a recursive helper to handle the 'continued' state
@@ -187,7 +195,10 @@ export const getPublishProgress = async (
     const key = `publish:progress:${user.username}`;
     const progress = await redis.get(key);
     console.log(
-      `Fetching publish progress for ${user.username}, key: ${key}, found: ${!!progress}`,
+      "Fetching publish progress for %s, key: %s, found: %s",
+      sanitizeLog(user.username),
+      sanitizeLog(key),
+      !!progress,
     );
 
     return res.status(200).json({
@@ -226,9 +237,14 @@ export const getBatchGrades = async (
   const skip = (p - 1) * l;
 
   try {
+    // Query values can arrive as arrays or objects (?year[]=x); only plain
+    // strings are accepted so string methods below cannot be tricked.
+    const queryString = (v: unknown): string | undefined =>
+      typeof v === "string" ? v : undefined;
     let semesterIdFilter: any = undefined;
-    const sem = semesterId as string;
-    const y = year as string;
+    const sem = queryString(semesterId);
+    const y = queryString(year);
+    const branchFilter = queryString(branch);
 
     if (sem && y) {
       if (sem.includes(y)) {
@@ -238,7 +254,7 @@ export const getBatchGrades = async (
         const yearStr = String(y).toUpperCase();
         semesterIdFilter = semStr.includes(yearStr)
           ? semStr
-          : { in: [semStr, `${yearStr}-${semStr}`] };
+          : { endsWith: `${yearStr}-${semStr}` };
       }
     } else if (sem) {
       semesterIdFilter = { endsWith: `-${sem.toUpperCase()}` };
@@ -247,8 +263,8 @@ export const getBatchGrades = async (
     const where: any = {
       semesterId: semesterIdFilter || undefined,
       subject: {
-        department: (branch as string) || undefined,
-        code: year ? { contains: `-${year}-` } : undefined,
+        department: branchFilter || undefined,
+        code: y ? { contains: `-${y}-` } : undefined,
       },
     };
 
@@ -420,27 +436,26 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
       const yearStr = String(y).toUpperCase();
       semesterIdFilter = semStr.includes(yearStr)
         ? semStr
-        : { in: [semStr, `${yearStr}-${semStr}`] };
+        : { endsWith: `${yearStr}-${semStr}` };
     } else if (sem) {
       semesterIdFilter = { endsWith: `-${sem.toUpperCase()}` };
     } else if (y) {
       semesterIdFilter = { startsWith: `${y.toUpperCase()}-` };
     }
 
-    if (semesterIdFilter) {
-      where.semesterId = semesterIdFilter;
-    }
-
-    // Parallel DB Queries with Field selection
-    const [grades, attendance] = await Promise.all([
+    // Read the whole transcript once: CGPA is cumulative, so filtering the DB
+    // query down to the visible semester would turn CGPA into SGPA.
+    const [allGrades, attendance] = await Promise.all([
       prisma.grade.findMany({
         where,
         select: {
           id: true,
+          subjectId: true,
           semesterId: true,
           grade: true,
           isRemedial: true,
           attemptNumber: true,
+          passDate: true,
           updatedAt: true,
           subject: {
             select: {
@@ -468,63 +483,41 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
       }),
     ]);
 
-    // Calculate GPA per Semester using Real-time DB Credits
-    const gpaResults: Record<string, any> = {};
-    const semPoints: Record<string, number> = {};
-    const semCredits: Record<string, number> = {};
-    const semFails: Record<string, boolean> = {};
+    const grades = isFiltered
+      ? allGrades.filter((grade) =>
+          matchesSemesterSelection(grade.semesterId, y, sem),
+        )
+      : allGrades;
 
-    grades.forEach((g: any) => {
-      const semId = g.semesterId;
-      const points = g.grade;
-      // Handle optional subject relation if data integrity is poor, though include ensures it.
-      const credits = g.subject?.credits || 0;
+    const cutoffRank = isFiltered ? semesterRankFromSelection(y, sem) : null;
+    const summary = summarizeGrades(allGrades, cutoffRank);
 
-      if (!semPoints[semId]) semPoints[semId] = 0;
-      if (!semCredits[semId]) semCredits[semId] = 0;
+    // Only return GPA keys for the semester(s) on screen. The frontend uses
+    // the first key as SGPA, and CGPA is supplied separately.
+    const visibleSemesterIds = new Set(grades.map((grade) => grade.semesterId));
+    const gpaResults = isFiltered
+      ? Object.fromEntries(
+          Object.entries(summary.gpaBySemester).filter(([semesterId]) =>
+            visibleSemesterIds.has(semesterId),
+          ),
+        )
+      : summary.gpaBySemester;
 
-      if (points === 0) semFails[semId] = true;
-
-      semPoints[semId] += points * credits;
-      semCredits[semId] += credits;
-    });
-
-    for (const semId in semCredits) {
-      if (semCredits[semId] > 0) {
-        const gpa = parseFloat(
-          (semPoints[semId] / semCredits[semId]).toFixed(2),
-        );
-        gpaResults[semId] = {
-          gpa,
-          status: semFails[semId] ? "FAILED (R)" : "PASSED",
-        };
-      }
-    }
-
-    // Calculate Overall CGPA and Backlogs
-    let totalEarnedPoints = 0;
-    let totalWeightedCredits = 0;
-    let backlogCount = 0;
-
-    grades.forEach((g: any) => {
-      const points = g.grade;
-      const credits = g.subject?.credits || 0;
-
-      if (points === 0) backlogCount++;
-
-      totalEarnedPoints += points * credits;
-      totalWeightedCredits += credits;
-    });
-
-    const cgpa =
-      totalWeightedCredits > 0
-        ? parseFloat((totalEarnedPoints / totalWeightedCredits).toFixed(2))
-        : 0;
+    const selectedSemesterId =
+      grades[0]?.semesterId ||
+      (sem && y
+        ? Object.keys(summary.gpaBySemester).find(
+            (semesterId) =>
+              semesterRank(semesterId) === semesterRankFromSelection(y, sem),
+          )
+        : undefined) ||
+      (sem ? sem.toUpperCase() : undefined);
 
     // 2. Generate GPA-based Motivational Message
-    // Find the latest semester GPA to provide a relevant dialogue
     const latestSemId = Object.keys(gpaResults).sort().pop();
-    const gpaForDialogue = latestSemId ? gpaResults[latestSemId].gpa : cgpa;
+    const gpaForDialogue = latestSemId
+      ? gpaResults[latestSemId].gpa
+      : summary.cgpa;
     const motivation = getGpaDialogue(gpaForDialogue);
 
     // 3. Group by Attempt for UI Display
@@ -547,10 +540,12 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
     const responsePayload = {
       success: true,
       grades,
+      semesterId: selectedSemesterId,
       attempts, // New grouped structure
       gpa: gpaResults,
-      cgpa,
-      totalBacklogs: backlogCount,
+      cgpa: summary.cgpa,
+      totalCredits: summary.totalCredits,
+      totalBacklogs: summary.totalBacklogs,
       motivation,
     };
 
@@ -579,8 +574,9 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
           );
         } catch (err: any) {
           console.warn(
-            `[Academics] Failed to sync stats for ${targetStudentId}:`,
-            err.message,
+            "[Academics] Failed to sync stats for %s:",
+            sanitizeLog(targetStudentId),
+            sanitizeLog(err.message),
           );
         }
       };
@@ -897,7 +893,7 @@ export const getAttendance = async (
       const yearStr = String(y).toUpperCase();
       semesterIdFilter = semStr.includes(yearStr)
         ? semStr
-        : { in: [semStr, `${yearStr}-${semStr}`] };
+        : { endsWith: `${yearStr}-${semStr}` };
     } else if (sem) {
       semesterIdFilter = { endsWith: `-${sem.toUpperCase()}` };
     } else if (y) {
@@ -1074,7 +1070,11 @@ export const publishResults = async (
   // Background process
   const processPublishing = async () => {
     try {
-      console.log(`[GRADES-PUBLISH] Starting for ${semesterId}, Year: ${year}`);
+      console.log(
+        "[GRADES-PUBLISH] Starting for %s, Year: %s",
+        sanitizeLog(semesterId),
+        sanitizeLog(year),
+      );
       const cleanYear = year
         ? String(year).toUpperCase().replace(/^0/, "O")
         : undefined;
@@ -1112,7 +1112,9 @@ export const publishResults = async (
 
       // 1. Fetch ALL grades for the target slice
       console.log(
-        `[Publish] Fetching grades for ${semesterId}, Year: ${year || "All"}...`,
+        "[Publish] Fetching grades for %s, Year: %s...",
+        sanitizeLog(semesterId),
+        sanitizeLog(year || "All"),
       );
 
       const grades = await prisma.grade.findMany({
@@ -1137,7 +1139,8 @@ export const publishResults = async (
 
       // 2. Fetch Student Profiles in Bulk (Optimization)
       console.log(
-        `[Publish] Fetching student profiles in bulk for ${year || "All"}...`,
+        "[Publish] Fetching student profiles in bulk for %s...",
+        sanitizeLog(year || "All"),
       );
       let profilesMap: Record<string, any> = {};
       try {
@@ -1159,7 +1162,8 @@ export const publishResults = async (
         }
       } catch (err: any) {
         console.warn(
-          `[Publish] Bulk profile fetch failed, falling back to defaults: ${err.message}`,
+          "[Publish] Bulk profile fetch failed, falling back to defaults: %s",
+          err.message,
         );
       }
 
@@ -1172,7 +1176,10 @@ export const publishResults = async (
 
       const students = Object.keys(studentGrades);
       const total = students.length;
-      console.log(`[Publish] Starting email dispatch for ${total} students...`);
+      console.log(
+        "[Publish] Starting email dispatch for %s students...",
+        total,
+      );
 
       // Initialize Progress
       await redis.setex(
@@ -1226,11 +1233,17 @@ export const publishResults = async (
 
               sentCount++;
               console.log(
-                `[Publish] Queued RESULTS email job for ${studentId} -> ${email} (jobId=${job.id}, attempts=${job.opts.attempts})`,
+                "[Publish] Queued RESULTS email job for %s -> %s (jobId=%s, attempts=%s)",
+                studentId,
+                email,
+                job.id,
+                job.opts.attempts,
               );
             } catch (e: any) {
               console.error(
-                `[Publish] Failed to queue RESULTS email for ${studentId}: ${e.message}`,
+                "[Publish] Failed to queue RESULTS email for %s: %s",
+                studentId,
+                e.message,
               );
             }
           }),
@@ -1250,7 +1263,7 @@ export const publishResults = async (
           }),
         );
       }
-      console.log(`[Publish] Completed. Sent: ${sentCount}/${total}`);
+      console.log("[Publish] Completed. Sent: %s/%s", sentCount, total);
     } catch (err: any) {
       console.error("[Publish] Fatal Error:", err);
       await redis.setex(
@@ -1316,7 +1329,9 @@ export const publishAttendance = async (
   const processPublishing = async () => {
     try {
       console.log(
-        `[ATTENDANCE-PUBLISH] Starting for ${semesterId}, Year: ${year}`,
+        "[ATTENDANCE-PUBLISH] Starting for %s, Year: %s",
+        sanitizeLog(semesterId),
+        sanitizeLog(year),
       );
       const cleanYear = year
         ? String(year).toUpperCase().replace(/^0/, "O")
@@ -1351,7 +1366,8 @@ export const publishAttendance = async (
       }
 
       console.log(
-        `[ATTENDANCE-PUBLISH] Querying DB with where: ${JSON.stringify(where)}`,
+        "[ATTENDANCE-PUBLISH] Querying DB with where: %s",
+        JSON.stringify(where),
       );
       // 1. Fetch data
       const attendance = await prisma.attendance.findMany({
@@ -1360,12 +1376,14 @@ export const publishAttendance = async (
       });
 
       console.log(
-        `[ATTENDANCE-PUBLISH] Found ${attendance.length} records in DB`,
+        "[ATTENDANCE-PUBLISH] Found %s records in DB",
+        attendance.length,
       );
 
       if (attendance.length === 0) {
         console.log(
-          `[ATTENDANCE-PUBLISH] No records found for ${JSON.stringify(where)}`,
+          "[ATTENDANCE-PUBLISH] No records found for %s",
+          JSON.stringify(where),
         );
         await redis.setex(
           `publish:progress:${user.username}`,
@@ -1405,7 +1423,10 @@ export const publishAttendance = async (
           });
         }
       } catch (err: any) {
-        console.warn(`[Publish-Att] Bulk profile fetch failed: ${err.message}`);
+        console.warn(
+          "[Publish-Att] Bulk profile fetch failed: %s",
+          err.message,
+        );
       }
 
       // 3. Group by Student
@@ -1419,9 +1440,12 @@ export const publishAttendance = async (
       const students = Object.keys(studentAttendance);
       const total = students.length;
       console.log(
-        `[ATTENDANCE-PUBLISH] Loaded ${attendance.length} attendance rows for ${total} students (semester=${displaySemester}, year=${
-          cleanYear || "ALL"
-        }, branch=${branch || "ALL"})`,
+        "[ATTENDANCE-PUBLISH] Loaded %s attendance rows for %s students (semester=%s, year=%s, branch=%s)",
+        attendance.length,
+        total,
+        sanitizeLog(displaySemester),
+        sanitizeLog(cleanYear || "ALL"),
+        sanitizeLog(branch || "ALL"),
       );
 
       // Initialize Progress
@@ -1474,11 +1498,16 @@ export const publishAttendance = async (
 
               sentCount++;
               console.log(
-                `[Publish-Att] Queued ATTENDANCE_REPORT job for ${studentId} -> ${email} (jobId=${job.id})`,
+                "[Publish-Att] Queued ATTENDANCE_REPORT job for %s -> %s (jobId=%s)",
+                studentId,
+                email,
+                job.id,
               );
             } catch (e: any) {
               console.error(
-                `[Publish-Att] Failed to queue ATTENDANCE_REPORT job for ${studentId}: ${e.message}`,
+                "[Publish-Att] Failed to queue ATTENDANCE_REPORT job for %s: %s",
+                studentId,
+                e.message,
               );
             }
           }),
@@ -1499,7 +1528,10 @@ export const publishAttendance = async (
         );
       }
       console.log(
-        `[ATTENDANCE-PUBLISH] Completed dispatch. Sent: ${sentCount}/${total} (semester=${displaySemester})`,
+        "[ATTENDANCE-PUBLISH] Completed dispatch. Sent: %s/%s (semester=%s)",
+        sentCount,
+        total,
+        sanitizeLog(displaySemester),
       );
     } catch (err: any) {
       console.error("[Publish-Att] Fatal Error:", err);
@@ -1740,6 +1772,19 @@ export const addSubject = async (req: AuthenticatedRequest, res: Response) => {
     });
   }
 
+  const normalizedName = String(name).trim().toLowerCase();
+  const normalizedSemester = String(semester).trim().toUpperCase();
+  if (
+    (normalizedName === "summer internship" ||
+      normalizedName === "summer internship project") &&
+    normalizedSemester === "E3-SEM-2"
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Summer internship subjects belong to E4-SEM-1.",
+    });
+  }
+
   try {
     const subject = await prisma.subject.upsert({
       where: { code },
@@ -1958,7 +2003,12 @@ export const getGradesTemplate = async (
     const isAllSubjects = !subjectCode || subjectCodeStr === "ALL";
 
     console.log(
-      `[Academics] Grades Template: branch=${branch}, year=${year}, semesterId=${semesterId}, subjectCode=${subjectCode}, remedialsOnly=${remedialsOnly}`,
+      "[Academics] Grades Template: branch=%s, year=%s, semesterId=%s, subjectCode=%s, remedialsOnly=%s",
+      sanitizeLog(branch),
+      sanitizeLog(year),
+      sanitizeLog(semesterId),
+      sanitizeLog(subjectCode),
+      sanitizeLog(remedialsOnly),
     );
 
     if (remedialsOnly === "true" && !isAllSubjects) {
@@ -1966,7 +2016,10 @@ export const getGradesTemplate = async (
         where: { code: subjectCodeStr },
       });
       if (!subject) {
-        console.warn(`[Academics] Subject not found: ${subjectCodeStr}`);
+        console.warn(
+          "[Academics] Subject not found: %s",
+          sanitizeLog(subjectCodeStr),
+        );
         return res.status(404).json({ message: "Subject not found" });
       }
 
@@ -1981,7 +2034,7 @@ export const getGradesTemplate = async (
         username: f.studentId,
         name: "REMEDIAL STUDENT",
       }));
-      console.log(`[Academics] Found ${students.length} remedial students.`);
+      console.log("[Academics] Found %s remedial students.", students.length);
     } else {
       const profilesRes = await axios.post(
         `${USER_SERVICE_URL}/student/search`,
@@ -2006,7 +2059,7 @@ export const getGradesTemplate = async (
         },
       );
       students = profilesRes.data.students || [];
-      console.log(`[Academics] Found ${students.length} students via search.`);
+      console.log("[Academics] Found %s students via search.", students.length);
     }
 
     const resolvedSemesterId = await resolveAcademicSemesterId(
@@ -2020,11 +2073,13 @@ export const getGradesTemplate = async (
       subjectCode: subjectCodeStr,
       approvedOnly: true,
     });
-    console.log(`[Academics] Found ${subjects.length} matching subjects.`);
+    console.log("[Academics] Found %s matching subjects.", subjects.length);
 
     const activeSubjects = subjects;
     console.log(
-      `[Academics] Processing template for ${students.length} students across ${activeSubjects.length} subjects.`,
+      "[Academics] Processing template for %s students across %s subjects.",
+      students.length,
+      activeSubjects.length,
     );
 
     const academicCodes = await loadAcademicCodesBySubject(
@@ -2067,11 +2122,12 @@ export const getGradesTemplate = async (
       });
     });
 
-    console.log(`[Academics] Final Template Rows: ${headers.length - 1}`);
+    console.log("[Academics] Final Template Rows: %s", headers.length - 1);
     return generateExcel(headers, `Grades_Template_${year}_${branch}`, res);
   } catch (e: any) {
     console.error(
-      `[Academics] Grades Template Error: ${e.message}`,
+      "[Academics] Grades Template Error: %s",
+      e.message,
       e.response?.data || e,
     );
     const msg =
@@ -2088,13 +2144,20 @@ export const getGradesTemplate = async (
 
 export const uploadGrades = async (req: any, res: Response) => {
   const user = req.user;
-  console.log(`[Academics] Upload Grades Request from ${user.username}`);
-  console.log(`[Academics] req.file present: ${!!req.file}`);
+  console.log(
+    "[Academics] Upload Grades Request from %s",
+    sanitizeLog(user.username),
+  );
+  console.log("[Academics] req.file present: %s", !!req.file);
   if (req.file) {
-    console.log(`[Academics] req.file.originalname: ${req.file.originalname}`);
-    console.log(`[Academics] req.file.size: ${req.file.size}`);
     console.log(
-      `[Academics] req.file.buffer length: ${req.file.buffer?.length || 0}`,
+      "[Academics] req.file.originalname: %s",
+      sanitizeLog(req.file.originalname),
+    );
+    console.log("[Academics] req.file.size: %s", sanitizeLog(req.file.size));
+    console.log(
+      "[Academics] req.file.buffer length: %s",
+      sanitizeLog(req.file.buffer?.length || 0),
     );
   }
 
@@ -2105,7 +2168,7 @@ export const uploadGrades = async (req: any, res: Response) => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(req.file.buffer);
     const worksheet = workbook.getWorksheet(1);
-    console.log(`[Academics] Worksheets found: ${workbook.worksheets.length}`);
+    console.log("[Academics] Worksheets found: %s", workbook.worksheets.length);
     if (!worksheet) {
       console.warn(`[Academics] No worksheet found at index 1`);
       return res.status(400).json({ message: "Empty file" });
@@ -2243,7 +2306,8 @@ export const uploadGrades = async (req: any, res: Response) => {
       };
       runQuietly().catch((e) => {
         console.error(
-          `[Academics] Grades worker direct run failed: ${e.message}`,
+          "[Academics] Grades worker direct run failed: %s",
+          e.message,
         );
       });
     } catch (e) {
@@ -2289,7 +2353,11 @@ export const getAttendanceTemplate = async (
     ];
 
     console.log(
-      `[Academics] Attendance Template: branch=${branch}, year=${year}, semesterId=${semesterId}, batch=${batch}`,
+      "[Academics] Attendance Template: branch=%s, year=%s, semesterId=%s, batch=%s",
+      sanitizeLog(branch),
+      sanitizeLog(year),
+      sanitizeLog(semesterId),
+      sanitizeLog(batch),
     );
 
     const profilesRes = await axios.post(
@@ -2314,7 +2382,7 @@ export const getAttendanceTemplate = async (
     );
 
     const students = profilesRes.data.students || [];
-    console.log(`[Academics] Found ${students.length} students via search.`);
+    console.log("[Academics] Found %s students via search.", students.length);
 
     const resolvedSemesterId = await resolveAcademicSemesterId(
       semesterId as string | undefined,
@@ -2326,9 +2394,11 @@ export const getAttendanceTemplate = async (
       batch: batch as string | undefined,
       approvedOnly: true,
     });
-    console.log(`[Academics] Found ${subjects.length} subjects.`);
+    console.log("[Academics] Found %s subjects.", subjects.length);
     console.log(
-      `[Academics] Building attendance template for ${students.length} students x ${subjects.length} subjects.`,
+      "[Academics] Building attendance template for %s students x %s subjects.",
+      students.length,
+      subjects.length,
     );
 
     const academicCodes = await loadAcademicCodesBySubject(
@@ -2375,7 +2445,8 @@ export const getAttendanceTemplate = async (
     return generateExcel(headers, `Attendance_Template_${year}_${branch}`, res);
   } catch (e: any) {
     console.error(
-      `[Academics] Attendance Template Error: ${e.message}`,
+      "[Academics] Attendance Template Error: %s",
+      e.message,
       e.response?.data || e,
     );
     const msg =
@@ -2540,7 +2611,8 @@ export const uploadAttendance = async (req: any, res: Response) => {
       };
       runQuietly().catch((e) => {
         console.error(
-          `[Academics] Attendance worker direct run failed: ${e.message}`,
+          "[Academics] Attendance worker direct run failed: %s",
+          e.message,
         );
       });
     } catch (e) {
@@ -2567,7 +2639,9 @@ export const downloadGrades = async (
   res: Response,
 ) => {
   console.log(
-    `[PDF] Grade Download Requested: ${req.query.studentId} for ${req.params.semesterId}`,
+    "[PDF] Grade Download Requested: %s for %s",
+    sanitizeLog(req.query.studentId),
+    sanitizeLog(req.params.semesterId),
   );
   const user = req.user;
   if (!user) return res.status(401).json({ success: false });
@@ -2576,7 +2650,9 @@ export const downloadGrades = async (
     (req.query.studentId as string) || user.username
   ).toUpperCase();
 
-  const semesterId = req.params.semesterId;
+  const semesterId = decodeURIComponent(
+    String(req.params.semesterId || ""),
+  ).toUpperCase();
   const reportType = (
     (req.query.reportType as string) || "REGULAR"
   ).toUpperCase();
@@ -2587,19 +2663,38 @@ export const downloadGrades = async (
   }
 
   try {
-    const allGrades = await prisma.grade.findMany({
-      where: {
-        // studentId & semesterId are canonically uppercase — exact match hits
-        // the composite index instead of scanning.
-        studentId: targetStudentId,
-        semesterId: (semesterId as string)?.toUpperCase(),
-      },
+    // Read the whole transcript so the PDF can show a cumulative CGPA. The
+    // requested semester may arrive as `E4-SEM-1` while rows are stored as
+    // `O21-E4-SEM-1`; accept either form.
+    const transcript = await prisma.grade.findMany({
+      where: { studentId: targetStudentId },
       include: { subject: true },
-      orderBy: { subject: { code: "asc" } },
+      orderBy: [{ semesterId: "desc" }, { attemptNumber: "asc" }],
     });
 
+    const allGrades = transcript.filter(
+      (grade) =>
+        grade.semesterId === semesterId ||
+        grade.semesterId.endsWith(`-${semesterId}`),
+    );
+
+    if (allGrades.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No results found for this semester.",
+      });
+    }
+
+    const actualSemesterId = allGrades[0].semesterId;
+    const cumulative = summarizeGrades(
+      transcript,
+      semesterRank(actualSemesterId),
+    );
+    const semesterSummary = summarizeGrades(allGrades);
+    const semesterGpa = semesterSummary.gpaBySemester[actualSemesterId];
+
     // Grouping logic for the PDF
-    let filteredGrades = [];
+    let filteredGrades: typeof allGrades = [];
     if (reportType === "REGULAR") {
       filteredGrades = allGrades.filter((g) => g.attemptNumber === 1);
     } else {
@@ -2674,6 +2769,9 @@ export const downloadGrades = async (
       semesterId,
       resultType: reportType as "REGULAR" | "REMEDIAL",
       attempts,
+      sgpa: semesterGpa?.gpa ?? 0,
+      cgpa: cumulative.cgpa,
+      totalCredits: semesterGpa?.credits ?? 0,
     });
 
     res.setHeader(
@@ -2696,7 +2794,9 @@ export const downloadAttendance = async (
   res: Response,
 ) => {
   console.log(
-    `[PDF] Attendance Download Requested: ${req.query.studentId} for ${req.params.semesterId}`,
+    "[PDF] Attendance Download Requested: %s for %s",
+    sanitizeLog(req.query.studentId),
+    sanitizeLog(req.params.semesterId),
   );
   const user = req.user;
   if (!user) return res.status(401).json({ success: false });
@@ -2825,8 +2925,9 @@ export const purgeStudentRecords = async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error(
-      `[Academics] purgeStudentRecords failed for ${studentId}:`,
-      error.message,
+      "[Academics] purgeStudentRecords failed for %s:",
+      sanitizeLog(studentId),
+      sanitizeLog(error.message),
     );
     return res.status(500).json({
       success: false,

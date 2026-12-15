@@ -13,9 +13,9 @@ const IMAGE = `${SITE}/og/uniz.png`;
 const ALT = "uniZ — RGUKT Ongole campus portal";
 
 const HOME = {
-  title: "uniZ — Campus platform for RGUKT students",
+  title: "uniZ — RGUKT Ongole campus portal",
   description:
-    "Manage academics, semester registration, outpasses, and campus updates in one place. Built for RGUKT Ongole students.",
+    "Attendance, results, semester registration, and campus updates in one place for RGUKT Ongole students.",
 };
 
 const pages = [];

@@ -1,21 +1,44 @@
-const { execSync } = require("child_process");
+const { execFileSync } = require("child_process");
 
 // --- START ---
 const CONCURRENCY = parseInt(process.env.CONCURRENCY || "50", 10);
+const VPS_SSH_TARGET = process.env.VPS_SSH_TARGET || (() => { throw new Error("Set VPS_SSH_TARGET, for example root@your-vps-host"); })();
 const API_URL = "https://api-uniz.rguktong.in";
 const FRONTEND_URL = "https://portal.uniz.rguktong.in";
 const LANDING_URL = "https://uniz.rguktong.in";
 const ANALYTICS_BASE_URL = "https://college-analytics.vercel.app";
 const ANALYTICS_KEY = "rgukt-uniz-secure-key-2026";
 
+if (!/^[A-Za-z0-9._-]+@[A-Za-z0-9.:[\]-]+$/.test(VPS_SSH_TARGET)) {
+  throw new Error("VPS_SSH_TARGET must be a user@hostname or user@address target");
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function runDbQuery(db, query) {
   try {
-    // Escape double quotes for the shell and for the remote shell
-    const safeQuery = query.replace(/"/g, '\\\\\\"');
-    const cmd = `ssh -o StrictHostKeyChecking=no root@76.13.241.174 "docker exec uniz-postgres psql -U uniz_admin -d ${db} -t -A -c \\"${safeQuery}\\""`;
-    const out = execSync(cmd, { stdio: "pipe" }).toString().trim();
+    const out = execFileSync(
+      "ssh",
+      [
+        "-o",
+        "StrictHostKeyChecking=no",
+        VPS_SSH_TARGET,
+        "docker",
+        "exec",
+        "-i",
+        "uniz-postgres",
+        "psql",
+        "-U",
+        "uniz_admin",
+        "-d",
+        db,
+        "-t",
+        "-A",
+      ],
+      { input: `${query}\n`, stdio: ["pipe", "pipe", "pipe"] },
+    )
+      .toString()
+      .trim();
     return out;
   } catch (e) {
     console.error("Query Error:", e.message);

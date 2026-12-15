@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+VPS_USER="${VPS_USER:-root}"
+VPS_HOST="${VPS_HOST:?Set VPS_HOST to the VPS hostname or IP}"
+
 # 1. Sync with GitHub
 echo "🚀 Syncing local changes to GitHub..."
 git add .
@@ -9,7 +12,7 @@ git push origin main
 
 # 2. Remote Deployment
 echo "🌐 Starting VPS Deployment (Surefire Mode)..."
-ssh -o StrictHostKeyChecking=no root@76.13.241.174 "/bin/bash -s" << 'EOF'
+ssh -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_HOST} "/bin/bash -s" << 'EOF'
   cd /root/uniz-master
   
   echo "📥 Updating local repository on VPS..."
