@@ -56,6 +56,8 @@ import {
   downloadRegistrationSubjectsTemplate,
   uploadRegistrationSubjects,
   uploadRegistrationResponses,
+  downloadSemesterTemplate,
+  importSemesterFromTemplate,
 } from "../controllers/registration.controller";
 import {
   getSeatingTemplate,
@@ -130,6 +132,12 @@ router.delete("/subjects/:id", deleteSubject);
 router.get("/semester", getSemesters);
 router.post("/semester/init", initSemester);
 router.post("/semester/create", createSemester);
+router.get("/semester/template", downloadSemesterTemplate);
+router.post(
+  "/semester/import",
+  upload.single("file"),
+  importSemesterFromTemplate,
+);
 router.patch("/semester/status/:id", updateSemesterStatus);
 router.put("/semester/status/:id", updateSemesterStatus);
 router.get("/semester/overview", getSemesterOverview);
