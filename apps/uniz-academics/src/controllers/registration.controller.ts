@@ -1559,6 +1559,16 @@ export const deleteSemester = async (
   const { id } = req.params;
 
   try {
+    // Grades are not cascade-deleted (deleteMany below only covers
+    // registrations/allocations), so deleting a semester with grades would
+    // orphan them. Refuse instead of silently losing the link.
+    const gradeCount = await prisma.grade.count({ where: { semesterId: id } });
+    if (gradeCount > 0) {
+      return res.status(409).json({
+        error: `This semester has ${gradeCount} grade${gradeCount === 1 ? "" : "s"} on record. Preserve or archive them before deleting the semester.`,
+      });
+    }
+
     // 1. Delete associated registrations and allocations first (Cascade)
     await prisma.registration.deleteMany({ where: { semesterId: id } });
     await prisma.branchAllocation.deleteMany({ where: { semesterId: id } });
@@ -1652,7 +1662,7 @@ export const getSemesters = async (
   req: AuthenticatedRequest,
   res: Response,
 ) => {
-  const CACHE_KEY = "academics:getSemesters:v1";
+  const CACHE_KEY = "academics:getSemesters:v2";
 
   try {
     setNoStore(res);
@@ -1663,6 +1673,7 @@ export const getSemesters = async (
     const semesters = await prisma.academicSemester.findMany({
       orderBy: { createdAt: "desc" },
     });
+    const semesterIds = semesters.map((semester) => semester.id);
 
     // Count distinct registered students per semester in the DB instead of
     // streaming ~20k rows into Node and de-duping in a JS Set. studentId is
@@ -1677,11 +1688,68 @@ export const getSemesters = async (
     `;
     const countMap = new Map(counts.map((c) => [c.semesterId, Number(c.cnt)]));
 
+    const [allocationCounts, groupCounts, gradeCounts, coverageRows] =
+      await Promise.all([
+        prisma.branchAllocation.groupBy({
+          by: ["semesterId"],
+          where: { semesterId: { in: semesterIds } },
+          _count: { _all: true },
+        }),
+        prisma.electiveGroup.groupBy({
+          by: ["semesterId"],
+          where: { semesterId: { in: semesterIds } },
+          _count: { _all: true },
+        }),
+        prisma.grade.groupBy({
+          by: ["semesterId"],
+          where: { semesterId: { in: semesterIds } },
+          _count: { _all: true },
+        }),
+        prisma.branchAllocation.groupBy({
+          by: ["semesterId", "batch", "academicYear"],
+          where: { semesterId: { in: semesterIds } },
+        }),
+      ]);
+    const allocationCountMap = new Map(
+      allocationCounts.map((row) => [row.semesterId, row._count._all]),
+    );
+    const groupCountMap = new Map(
+      groupCounts.map((row) => [row.semesterId, row._count._all]),
+    );
+    const gradeCountMap = new Map(
+      gradeCounts.map((row) => [row.semesterId, row._count._all]),
+    );
+    const coverageMap = new Map<
+      string,
+      Array<{ batch: string; academicYear: string }>
+    >();
+    for (const row of coverageRows) {
+      if (!row.batch) continue;
+      const coverage = coverageMap.get(row.semesterId) || [];
+      coverage.push({
+        batch: row.batch,
+        academicYear: row.academicYear || "",
+      });
+      coverageMap.set(row.semesterId, coverage);
+    }
+    for (const coverage of coverageMap.values()) {
+      coverage.sort(
+        (a, b) =>
+          a.batch.localeCompare(b.batch) ||
+          a.academicYear.localeCompare(b.academicYear),
+      );
+    }
+
     const payload = semesters.map((sem) => ({
       ...sem,
       _count: {
         registrations: countMap.get(sem.id) ?? 0,
+        allocations: allocationCountMap.get(sem.id) ?? 0,
+        electiveGroups: groupCountMap.get(sem.id) ?? 0,
+        grades: gradeCountMap.get(sem.id) ?? 0,
       },
+      // Only shared terms need to describe which batch/year pairs they cover.
+      coverage: sem.batch ? [] : (coverageMap.get(sem.id) ?? []),
     }));
 
     // Short server-side cache absorbs dashboard polling bursts; counts are
