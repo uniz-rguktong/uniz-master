@@ -949,16 +949,27 @@ export const uploadRegistrationSubjects = async (
       where: { id: semesterId },
     });
     if (!semester) return res.status(404).json({ error: "Semester not found" });
-    const isCsv =
-      req.file.originalname.toLowerCase().endsWith(".csv") ||
-      req.file.mimetype.toLowerCase().includes("csv");
-    if (isCsv && !["DRAFT", "DEAN_REVIEW"].includes(semester.status)) {
-      return res.status(409).json({
-        error:
-          "CSV subject-plan uploads are available only while the semester is a draft or awaiting Dean review.",
+    const fileName = req.file.originalname.toLowerCase();
+    const mime = req.file.mimetype.toLowerCase();
+    const isCsv = fileName.endsWith(".csv") || mime.includes("csv");
+    const isLegacyExcel = fileName.endsWith(".xls");
+    const isExcel =
+      fileName.endsWith(".xlsx") || mime.includes("spreadsheetml.sheet");
+    if (isLegacyExcel || (!isCsv && !isExcel)) {
+      return res.status(400).json({
+        error: "Upload a .csv or .xlsx file. Legacy .xls workbooks are not supported.",
       });
     }
-    if (isCsv && !semester.batch) {
+    if (
+      isCsv &&
+      ["REGISTRATION_OPEN", "REGISTRATION_CLOSED"].includes(semester.status)
+    ) {
+      return res.status(409).json({
+        error:
+          "Subject plans can be uploaded until registration opens. Close registration or edit individual subjects instead.",
+      });
+    }
+    if (!semester.batch) {
       return res.status(400).json({
         error:
           "Set the semester batch before uploading subjects. Each batch needs its own semester.",
@@ -967,23 +978,20 @@ export const uploadRegistrationSubjects = async (
     const rows = isCsv
       ? parseSubjectCatalogCsv(req.file.buffer)
       : await parseSubjectCatalogWorkbook(req.file.buffer);
-    if (isCsv) {
-      const wrongBatchRows = rows
-        .map((row, index) => ({ row, index }))
-        .filter(
-          ({ row }) =>
-            row.batch.toUpperCase() !== semester.batch?.toUpperCase(),
-        );
-      if (wrongBatchRows.length) {
-        return res.status(400).json(
-          uploadRejected(
-            wrongBatchRows.slice(0, 100).map(({ row, index }) => ({
-              row: index + 2,
-              message: `Row ${index + 2}: batch ${row.batch || "(blank)"} does not match this semester's batch ${semester.batch}.`,
-            })),
-          ),
-        );
-      }
+    const wrongBatchRows = rows
+      .map((row, index) => ({ row, index }))
+      .filter(
+        ({ row }) => row.batch.toUpperCase() !== semester.batch?.toUpperCase(),
+      );
+    if (wrongBatchRows.length) {
+      return res.status(400).json(
+        uploadRejected(
+          wrongBatchRows.slice(0, 100).map(({ row, index }) => ({
+            row: index + 2,
+            message: `Row ${index + 2}: batch ${row.batch || "(blank)"} does not match this semester's batch ${semester.batch}.`,
+          })),
+        ),
+      );
     }
     const role = req.user?.role as string;
     const forceApprove =
