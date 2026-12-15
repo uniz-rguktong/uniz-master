@@ -23,6 +23,7 @@ import {
   Pencil,
   BarChart3,
   Rocket,
+  FileSpreadsheet,
 } from "lucide-react";
 import { apiClient } from "../../../api/apiClient";
 import {
@@ -50,6 +51,7 @@ import {
 import { ENGINEERING_BRANCHES } from "@/constants/branches";
 import RegistrationTracking from "./RegistrationTracking";
 import SemesterSubjectsManager from "./SemesterSubjectsManager";
+import SemesterSubjectImportDialog from "./SemesterSubjectImport";
 import DirectPublishModal from "./DirectPublishModal";
 
 const BRANCHES = [...ENGINEERING_BRANCHES];
@@ -223,6 +225,7 @@ export default function SemesterBuilder() {
   const [builderOpen, setBuilderOpen] = useState(false);
   const [trackingSem, setTrackingSem] = useState<any | null>(null);
   const [manageSem, setManageSem] = useState<any | null>(null);
+  const [importSem, setImportSem] = useState<any | null>(null);
   const [publishSem, setPublishSem] = useState<any | null>(null);
 
   const fetchSemesters = async () => {
@@ -336,6 +339,7 @@ export default function SemesterBuilder() {
               onRemove={remove}
               onPublish={() => setPublishSem(sem)}
               onManage={() => setManageSem(sem)}
+              onImport={() => setImportSem(sem)}
               onTrack={
                 sem.status === "REGISTRATION_OPEN" ||
                 sem.status === "REGISTRATION_CLOSED"
@@ -369,6 +373,15 @@ export default function SemesterBuilder() {
           }}
         />
       )}
+
+      <SemesterSubjectImportDialog
+        semester={importSem}
+        onClose={() => setImportSem(null)}
+        onSubmitted={() => {
+          setImportSem(null);
+          fetchSemesters();
+        }}
+      />
     </div>
   );
 }
@@ -395,6 +408,7 @@ function SemesterCard({
   onRemove,
   onPublish,
   onManage,
+  onImport,
   onTrack,
 }: {
   sem: any;
@@ -404,6 +418,7 @@ function SemesterCard({
   onRemove: (id: string, name: string) => void;
   onPublish: () => void;
   onManage: () => void;
+  onImport: () => void;
   onTrack?: () => void;
 }) {
   const canPublishDirect =
@@ -457,6 +472,12 @@ function SemesterCard({
           icon={<BookOpen size={14} />}
           label="Manage subjects"
           onClick={onManage}
+        />
+        <ActionBtn
+          tone="primary"
+          icon={<FileSpreadsheet size={14} />}
+          label="Import CSV/Excel"
+          onClick={onImport}
         />
         {sem.status === "DRAFT" && (
           <ActionBtn
