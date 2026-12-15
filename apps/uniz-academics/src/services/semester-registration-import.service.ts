@@ -1250,10 +1250,21 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   }
 
   // Example rows when no semester data exists yet.
+  let sampleAcademicYear = "E2";
+  let sampleBatch = "O23";
+  if (opts?.semesterId) {
+    const semester = await prisma.academicSemester.findUnique({
+      where: { id: opts.semesterId },
+      select: { name: true, batch: true },
+    });
+    const year = String(semester?.name || "").match(/\bE[1-4]\b/i);
+    if (year) sampleAcademicYear = year[0].toUpperCase();
+    if (semester?.batch) sampleBatch = semester.batch;
+  }
   sheet.addRow({
     branch: "CSE",
-    academicYear: "E2",
-    batch: "O23",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CS2101",
     subjectName: "Design & Analysis of Algorithms",
     subjectType: "Core",
@@ -1265,8 +1276,8 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   });
   sheet.addRow({
     branch: "CSE",
-    academicYear: "E4",
-    batch: "O21",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CS41XX",
     subjectName: "The Joy Of Computing Using Python (NPTEL)",
     subjectType: "Elective-4",
@@ -1278,8 +1289,8 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   });
   sheet.addRow({
     branch: "CSE",
-    academicYear: "E4",
-    batch: "O21",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CS41XX",
     subjectName: "Introduction to Internet of Things (NPTEL)",
     subjectType: "Elective-4",
@@ -1291,8 +1302,8 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   });
   sheet.addRow({
     branch: "CE",
-    academicYear: "E4",
-    batch: "O21",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CE41XX",
     subjectName: "Sustainable Transportation Systems",
     subjectType: "Elective-2",
@@ -1304,8 +1315,8 @@ export async function buildSubjectTemplateWorkbook(opts?: {
   });
   sheet.addRow({
     branch: "CE",
-    academicYear: "E4",
-    batch: "O21",
+    academicYear: sampleAcademicYear,
+    batch: sampleBatch,
     officialCode: "23CE41XX",
     subjectName: "Ground Improvement",
     subjectType: "Elective-2",
