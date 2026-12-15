@@ -65,11 +65,12 @@ export function SemesterSubjectImportPanel({
   return (
     <div className="space-y-4">
       <p className="text-sm text-text-2">
-        Upload one row per subject for batch{" "}
-        {semester.batch || "shown in the file"}. Review validation first;
-        submitting sends the plan into the Dean/HOD review flow. Students still
-        choose and register their own subjects in the Register tab — this upload
-        never enrolls them.
+        {semester.batch
+          ? `Upload one row per subject for batch ${semester.batch}.`
+          : "Upload one row per subject, including its batch."}{" "}
+        Review validation first; submitting sends the plan into the Dean/HOD
+        review flow. Students still choose and register their own subjects in
+        the Register tab — this upload never enrolls them.
       </p>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -139,9 +140,9 @@ export function SemesterSubjectImportPanel({
         <div className="rounded-lg border border-border bg-surface-2 p-4 text-sm">
           <p className="font-semibold text-text">Preview passed</p>
           <p className="mt-1 text-text-2">
-            {preview.validRows} subject rows are valid for batch{" "}
-            {semester.batch}. No student registrations are created by this
-            upload.
+            {preview.validRows} subject rows are valid
+            {semester.batch ? ` for batch ${semester.batch}` : ""}. No student
+            registrations are created by this upload.
           </p>
           {preview.preview?.length > 0 && (
             <div className="mt-3 max-h-64 overflow-auto rounded border border-border">

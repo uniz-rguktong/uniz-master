@@ -969,20 +969,19 @@ export const uploadRegistrationSubjects = async (
           "Subject plans can be uploaded until registration opens. Close registration or edit individual subjects instead.",
       });
     }
-    if (!semester.batch) {
-      return res.status(400).json({
-        error:
-          "Set the semester batch before uploading subjects. Each batch needs its own semester.",
-      });
-    }
     const rows = isCsv
       ? parseSubjectCatalogCsv(req.file.buffer)
       : await parseSubjectCatalogWorkbook(req.file.buffer);
-    const wrongBatchRows = rows
-      .map((row, index) => ({ row, index }))
-      .filter(
-        ({ row }) => row.batch.toUpperCase() !== semester.batch?.toUpperCase(),
-      );
+    // Batch-specific semesters only accept rows for their own batch. Academic-year
+    // semesters such as AY 2026-27 SEM-2 intentionally span several batches.
+    const wrongBatchRows = semester.batch
+      ? rows
+          .map((row, index) => ({ row, index }))
+          .filter(
+            ({ row }) =>
+              row.batch.toUpperCase() !== semester.batch?.toUpperCase(),
+          )
+      : [];
     if (wrongBatchRows.length) {
       return res.status(400).json(
         uploadRejected(
