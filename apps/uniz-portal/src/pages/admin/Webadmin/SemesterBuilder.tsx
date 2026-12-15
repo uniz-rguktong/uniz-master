@@ -66,6 +66,7 @@ type Semester = {
     electiveGroups?: number;
     grades?: number;
   };
+  registrationBreakdown?: Array<{ branch: string; students: number }>;
   coverage?: SemesterCoverage[];
 };
 
@@ -98,6 +99,13 @@ function sortByTerm(semesters: Semester[], direction: "asc" | "desc") {
     const difference = semesterTermKey(a) - semesterTermKey(b);
     return direction === "asc" ? difference : -difference;
   });
+}
+
+function semesterAcademicYear(semester: Semester): string {
+  const label = `${semester.name || ""} ${semester.academicYear || ""} ${semester.id || ""}`;
+  return label.match(/(?:AY[-\s]*)?(\d{4}-\d{2})/i)?.[1]
+    ? `AY ${label.match(/(?:AY[-\s]*)?(\d{4}-\d{2})/i)![1]}`
+    : semester.academicYear || "Academic year not set";
 }
 
 function groupSemesters(semesters: Semester[]): SemesterGroup[] {
@@ -396,6 +404,7 @@ function SemesterCard({
   const meta = STATUS_META[sem.status] || STATUS_META.DRAFT;
   const isCrossBatch = !sem.batch;
   const gradeCount = sem._count?.grades ?? 0;
+  const studentCount = sem._count?.registrations ?? 0;
   const isGradeOnly = (sem._count?.allocations ?? 0) === 0 && gradeCount > 0;
   const fmt = (d?: string | null) =>
     d
@@ -424,6 +433,10 @@ function SemesterCard({
             {sem.batch ? `Batch ${sem.batch}` : "Cross-batch"}
             {` · ${sem.program || "B.Tech"}`}
           </p>
+          <p className="mt-1 text-sm font-medium text-text-2">
+            {semesterAcademicYear(sem)}
+            {gradeCount > 0 ? " · Historical record" : " · Registration cycle"}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={meta.tone}>{meta.label}</Badge>
@@ -449,8 +462,15 @@ function SemesterCard({
         <div className="rounded-lg bg-surface-2 px-4 py-3">
           <p className="text-caption font-semibold text-text-3">Students</p>
           <p className="text-xl font-semibold tabular-nums text-text">
-            {(sem._count?.registrations ?? 0).toLocaleString("en-IN")}
-          </p>
+             {studentCount.toLocaleString("en-IN")}
+           </p>
+           {sem.registrationBreakdown && sem.registrationBreakdown.length > 0 && (
+             <p className="mt-1 text-xs leading-5 text-text-3">
+               {sem.registrationBreakdown
+                 .map((item) => `${item.branch} ${item.students}`)
+                 .join(" · ")}
+             </p>
+           )}
         </div>
         {gradeCount > 0 ? (
           <div className="rounded-lg bg-surface-2 px-4 py-3">

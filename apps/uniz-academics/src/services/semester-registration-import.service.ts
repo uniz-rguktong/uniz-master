@@ -2126,7 +2126,7 @@ export async function buildSemesterTemplateWorkbook(): Promise<Buffer> {
   const instructionRows = [
     "Semester creation template",
     "",
-    "1. Fill the Semester sheet: Semester Name, Academic Year, Batch, and dates.",
+    "1. The Semester sheet comes pre-filled with sample values (ID, Name, Academic Year, Batch, dates). Overwrite every Value cell with your real semester's details before uploading.",
     "2. Add one row per subject on the Subjects sheet. Use the official academic subject code.",
     "3. Type can be Core, Professional Elective, Open Elective, or PE. Set Mandatory to Yes or No.",
     "4. Add elective groups on the Elective Groups sheet. Groups referenced by a subject are created automatically if omitted.",
@@ -2151,15 +2151,19 @@ export async function buildSemesterTemplateWorkbook(): Promise<Buffer> {
     { header: "Example", key: "example", width: 42 },
   ];
   const semesterFields = [
-    ["Semester ID", "", "O24-E1-SEM-1 (optional; derived from the name)"],
-    ["Semester Name", "", "O24 · E1 · SEM-1 (AY 2026-27)"],
-    ["Academic Year", "", "AY 2026-27"],
-    ["Batch", "", "O24"],
+    [
+      "Semester ID",
+      "O24-E1-SEM-1",
+      "Optional; derived from Name + Batch if left blank",
+    ],
+    ["Semester Name", "O24 · E1 · SEM-1 (AY 2026-27)", "Required"],
+    ["Academic Year", "AY 2026-27", "Required, e.g. AY 2026-27"],
+    ["Batch", "O24", "Required, e.g. O21, O22, O23, O24"],
     ["Program", "B.Tech", "B.Tech"],
-    ["Registration Opens", "", "2027-01-04 09:00"],
-    ["Registration Closes", "", "2027-01-10 18:00"],
-    ["Semester Starts", "", "2027-01-12"],
-    ["Semester Ends", "", "2027-05-08"],
+    ["Registration Opens", "2027-01-04 09:00", "YYYY-MM-DD HH:mm"],
+    ["Registration Closes", "2027-01-10 18:00", "YYYY-MM-DD HH:mm"],
+    ["Semester Starts", "2027-01-12", "YYYY-MM-DD"],
+    ["Semester Ends", "2027-05-08", "YYYY-MM-DD"],
   ];
   semesterFields.forEach(([field, value, example]) =>
     semesterSheet.addRow({ field, value, example }),

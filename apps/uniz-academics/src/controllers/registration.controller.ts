@@ -1,4 +1,5 @@
 import { Response } from "express";
+import { Prisma } from "../generated/prisma";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import prisma from "../utils/prisma.util";
 import { ErrorCode } from "../shared/error-codes";
@@ -1662,7 +1663,7 @@ export const getSemesters = async (
   req: AuthenticatedRequest,
   res: Response,
 ) => {
-  const CACHE_KEY = "academics:getSemesters:v2";
+  const CACHE_KEY = "academics:getSemesters:v3";
 
   try {
     setNoStore(res);
@@ -1688,7 +1689,7 @@ export const getSemesters = async (
     `;
     const countMap = new Map(counts.map((c) => [c.semesterId, Number(c.cnt)]));
 
-    const [allocationCounts, groupCounts, gradeCounts, coverageRows] =
+    const [allocationCounts, groupCounts, gradeCounts, coverageRows, branchRows] =
       await Promise.all([
         prisma.branchAllocation.groupBy({
           by: ["semesterId"],
@@ -1709,6 +1710,20 @@ export const getSemesters = async (
           by: ["semesterId", "batch", "academicYear"],
           where: { semesterId: { in: semesterIds } },
         }),
+        prisma.$queryRaw<
+          { semesterId: string; branch: string | null; cnt: bigint }[]
+        >`
+          SELECT
+            r."semesterId",
+            COALESCE(NULLIF(TRIM(p."branch"), ''), 'Unknown') AS branch,
+            COUNT(DISTINCT UPPER(TRIM(r."studentId"))) AS cnt
+          FROM "Registration" r
+          LEFT JOIN "uniz_user"."StudentProfile" p
+            ON UPPER(TRIM(p."username")) = UPPER(TRIM(r."studentId"))
+          WHERE r."status" = 'REGISTERED'
+            AND r."semesterId" IN (${Prisma.join(semesterIds)})
+          GROUP BY r."semesterId", COALESCE(NULLIF(TRIM(p."branch"), ''), 'Unknown')
+        `,
       ]);
     const allocationCountMap = new Map(
       allocationCounts.map((row) => [row.semesterId, row._count._all]),
@@ -1719,6 +1734,15 @@ export const getSemesters = async (
     const gradeCountMap = new Map(
       gradeCounts.map((row) => [row.semesterId, row._count._all]),
     );
+    const branchMap = new Map<string, Array<{ branch: string; students: number }>>();
+    for (const row of branchRows) {
+      const branches = branchMap.get(row.semesterId) || [];
+      branches.push({ branch: row.branch || "Unknown", students: Number(row.cnt) });
+      branchMap.set(row.semesterId, branches);
+    }
+    for (const branches of branchMap.values()) {
+      branches.sort((a, b) => a.branch.localeCompare(b.branch));
+    }
     const coverageMap = new Map<
       string,
       Array<{ batch: string; academicYear: string }>
@@ -1748,6 +1772,7 @@ export const getSemesters = async (
         electiveGroups: groupCountMap.get(sem.id) ?? 0,
         grades: gradeCountMap.get(sem.id) ?? 0,
       },
+      registrationBreakdown: branchMap.get(sem.id) ?? [],
       // Only shared terms need to describe which batch/year pairs they cover.
       coverage: sem.batch ? [] : (coverageMap.get(sem.id) ?? []),
     }));
@@ -2391,7 +2416,26 @@ export const getCurrentSubjects = async (
   }
 
   try {
-    // 1. Get the latest active/open semester
+    // Resolve the student's batch before selecting the current semester.
+    // Several batch-specific semester cards can share the same academic year;
+    // choosing the latest card globally makes an O22 student see O21's card
+    // as "Not registered".
+    let studentBatch = String((user as any).batch || "").trim().toUpperCase();
+    if (!studentBatch) {
+      try {
+        const profileRes = await axios.get(
+          `${GATEWAY_URL}/profile/admin/student/${encodeURIComponent(requestedId)}`,
+          { headers: { Authorization: req.headers.authorization } },
+        );
+        const profile = profileRes.data?.student || profileRes.data;
+        studentBatch = String(profile?.batch || "").trim().toUpperCase();
+      } catch {
+        // Keep the fallback below for older tokens or unavailable profile data.
+      }
+    }
+
+    // 1. Get active semesters relevant to this student's batch. Shared
+    // semesters remain visible for every batch.
     const activeSemesters = await prisma.academicSemester.findMany({
       where: {
         status: {
@@ -2404,7 +2448,14 @@ export const getCurrentSubjects = async (
         },
       },
     });
-    const sortedSemesters = activeSemesters.sort(
+    const relevantSemesters = studentBatch
+      ? activeSemesters.filter(
+          (semester) =>
+            !semester.batch ||
+            semester.batch.trim().toUpperCase() === studentBatch,
+        )
+      : activeSemesters;
+    const sortedSemesters = relevantSemesters.sort(
       (a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a),
     );
     const activeSem = sortedSemesters[0];
