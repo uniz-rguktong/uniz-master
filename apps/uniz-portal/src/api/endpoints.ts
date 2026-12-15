@@ -166,6 +166,8 @@ export const GET_REGISTRATION_SUBJECTS_TEMPLATE = (
 };
 export const UPLOAD_REGISTRATION_SUBJECTS = `${BASE_URL}/academics/registration/subjects/upload`;
 export const UPLOAD_REGISTRATION_RESPONSES = `${BASE_URL}/academics/registration/upload`;
+export const GET_SEMESTER_TEMPLATE = `${BASE_URL}/academics/semester/template`;
+export const IMPORT_SEMESTER = `${BASE_URL}/academics/semester/import`;
 export const UPLOAD_IMAGE = `${BASE_URL}/files/image/upload`;
 
 export const GET_ATTENDANCE_TEMPLATE = (

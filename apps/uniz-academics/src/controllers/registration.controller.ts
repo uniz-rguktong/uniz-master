@@ -29,6 +29,10 @@ import {
 import { randomUUID } from "crypto";
 import {
   buildSubjectTemplateWorkbook,
+  buildSemesterTemplateWorkbook,
+  createSemesterFromTemplate,
+  parseSemesterTemplateWorkbook,
+  validateSemesterTemplate,
   importRegistrationRows,
   parseRegistrationFormWorkbook,
   parseSubjectCatalogWorkbook,
@@ -879,6 +883,135 @@ export const addSemesterSubjects = async (
 };
 
 /**
+ * @desc Download the workbook used to create a semester, its subjects, and
+ *       elective groups in one upload.
+ * @access Webadmin, Director, CoE
+ */
+export const downloadSemesterTemplate = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  if (!isSemesterAdmin(req.user?.role as string)) {
+    return res.status(403).json({ error: "Semester admin access required" });
+  }
+
+  try {
+    const buffer = await buildSemesterTemplateWorkbook();
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="semester-creation-template.xlsx"',
+    );
+    res.send(buffer);
+  } catch (error: any) {
+    console.error("Semester template download failed:", error);
+    res.status(500).json({ error: "Failed to build semester template" });
+  }
+};
+
+function semesterTemplatePreview(
+  parsed: Awaited<ReturnType<typeof parseSemesterTemplateWorkbook>>,
+  errors: ReturnType<typeof validateSemesterTemplate>,
+) {
+  const branches = new Set(
+    parsed.subjects.map((subject) => subject.branch).filter(Boolean),
+  );
+  return {
+    valid: errors.length === 0,
+    semester: parsed.semester,
+    counts: {
+      subjects: parsed.subjects.length,
+      mandatorySubjects: parsed.subjects.filter(
+        (subject) => subject.isMandatory,
+      ).length,
+      electiveSubjects: parsed.subjects.filter(
+        (subject) => !subject.isMandatory,
+      ).length,
+      electiveGroups: parsed.electiveGroups.length,
+      branches: branches.size,
+    },
+    subjects: parsed.subjects.slice(0, 100),
+    subjectsTruncated: parsed.subjects.length > 100,
+    electiveGroups: parsed.electiveGroups,
+    errors,
+  };
+}
+
+/**
+ * @desc Preview or create a semester from the uploaded workbook. The semester
+ *       is always created as DRAFT; it is never sent to students automatically.
+ * @access Webadmin, Director, CoE
+ */
+export const importSemesterFromTemplate = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  if (!isSemesterAdmin(req.user?.role as string)) {
+    return res.status(403).json({ error: "Semester admin access required" });
+  }
+  if (!req.file?.buffer) {
+    return res
+      .status(400)
+      .json({ error: "A semester template file is required" });
+  }
+  const fileName = req.file.originalname.toLowerCase();
+  if (!fileName.endsWith(".xlsx")) {
+    return res.status(400).json({
+      error:
+        "Upload the .xlsx semester template. Legacy .xls and CSV files cannot hold all three sheets.",
+    });
+  }
+
+  try {
+    const parsed = await parseSemesterTemplateWorkbook(req.file.buffer);
+    const errors = validateSemesterTemplate(parsed);
+
+    const existing = await prisma.academicSemester.findFirst({
+      where: {
+        OR: [{ id: parsed.semester.id }, { name: parsed.semester.name }],
+      },
+      select: { id: true, name: true },
+    });
+    if (existing) {
+      errors.push({
+        sheet: "Semester",
+        message: `A semester with this ID or name already exists (${existing.id}).`,
+      });
+    }
+
+    const isDryRun = req.body?.dryRun === true || req.body?.dryRun === "true";
+    const preview = semesterTemplatePreview(parsed, errors);
+
+    if (isDryRun) {
+      return res.json({ dryRun: true, ...preview });
+    }
+    if (errors.length > 0) {
+      return res.status(400).json({
+        error: "Template needs attention",
+        ...preview,
+      });
+    }
+
+    const result = await createSemesterFromTemplate(parsed);
+    res.status(201).json({ success: true, ...result });
+  } catch (error: any) {
+    console.error("Semester template import failed:", error);
+    if (error?.code === "P2002") {
+      return res.status(409).json({
+        error: "A semester with this ID or name already exists.",
+        code: ErrorCode.RESOURCE_ALREADY_EXISTS,
+      });
+    }
+    res.status(400).json({
+      error: error?.message || "Failed to create semester from template",
+    });
+  }
+};
+
+/**
  * @desc Download the webadmin subject upload template
  * @access Webadmin, Dean, Director
  */
@@ -957,7 +1090,8 @@ export const uploadRegistrationSubjects = async (
       fileName.endsWith(".xlsx") || mime.includes("spreadsheetml.sheet");
     if (isLegacyExcel || (!isCsv && !isExcel)) {
       return res.status(400).json({
-        error: "Upload a .csv or .xlsx file. Legacy .xls workbooks are not supported.",
+        error:
+          "Upload a .csv or .xlsx file. Legacy .xls workbooks are not supported.",
       });
     }
     if (
@@ -2226,8 +2360,7 @@ export const getCurrentSubjects = async (
     );
     const visibleSemesters = sortedSemesters.filter(
       (semester) =>
-        semester.id === activeSem.id ||
-        registeredSemesterIds.has(semester.id),
+        semester.id === activeSem.id || registeredSemesterIds.has(semester.id),
     );
     const visibleSemesterIds = visibleSemesters.map((semester) => semester.id);
     const registrations = await prisma.registration.findMany({
@@ -2711,8 +2844,9 @@ export const getSemesterOverview = async (
         },
       },
     });
-    const activeSem = activeSemesters
-      .sort((a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a))[0];
+    const activeSem = activeSemesters.sort(
+      (a, b) => academicSemesterSortKey(b) - academicSemesterSortKey(a),
+    )[0];
 
     if (!activeSem) {
       setNoStore(res);
