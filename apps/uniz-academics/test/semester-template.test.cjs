@@ -90,20 +90,20 @@ function filledWorkbook() {
   });
 }
 
-test("empty semester template lists the fields that still need filling", async () => {
+test("semester template provides editable sample fields", async () => {
   const parsed = await parseSemesterTemplateWorkbook(
     await buildSemesterTemplateWorkbook(),
   );
   const errors = validateSemesterTemplate(parsed);
   const messages = errors.map((error) => error.message);
 
-  assert.ok(
-    messages.some((message) => /Semester Name is required/.test(message)),
-  );
-  assert.ok(
-    messages.some((message) => /Academic Year is required/.test(message)),
-  );
-  assert.ok(messages.some((message) => /Batch is required/.test(message)));
+  assert.equal(parsed.semester.id, "O24-E1-SEM-1");
+  assert.equal(parsed.semester.name, "O24 · E1 · SEM-1 (AY 2026-27)");
+  assert.equal(parsed.semester.academicYear, "AY 2026-27");
+  assert.equal(parsed.semester.batch, "O24");
+  assert.ok(!messages.some((message) => /Semester Name is required/.test(message)));
+  assert.ok(!messages.some((message) => /Academic Year is required/.test(message)));
+  assert.ok(!messages.some((message) => /Batch is required/.test(message)));
   assert.ok(messages.some((message) => /at least one subject/.test(message)));
 });
 
