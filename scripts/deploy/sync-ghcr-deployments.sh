@@ -9,7 +9,7 @@ cd "$ROOT"
 source "$(dirname "$0")/deploy-common.sh"
 
 export USE_GHCR=true
-export IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/uniz-rguktong}"
+export IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/unizhq}"
 
 if [ -f /root/uniz-secrets.env ]; then
   # shellcheck source=/dev/null

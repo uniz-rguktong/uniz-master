@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="1680" height="1050" alt="UniZ" src="https://raw.githubusercontent.com/uniz-rguktong/.github/main/profile/uniz.webp" />
+  <img width="1680" height="1050" alt="UniZ" src="https://raw.githubusercontent.com/unizhq/.github/main/profile/uniz.webp" />
 </p>
 
 <p align="center">
@@ -15,9 +15,9 @@
 
 | Repository | Purpose |
 |---|---|
-| **[pomelo](https://github.com/uniz-rguktong/pomelo)** | Entire platform: APIs, portal, landing, docs, infra, Android TWA |
-| **[uniz-app](https://github.com/uniz-rguktong/uniz-app)** | Dedicated repository for future native Android application development |
-| **[.github](https://github.com/uniz-rguktong/.github)** | Organization profile & community defaults |
+| **[pomelo](https://github.com/unizhq/pomelo)** | Entire platform: APIs, portal, landing, docs, infra, Android TWA |
+| **[uniz-app](https://github.com/unizhq/uniz-app)** | Dedicated repository for future native Android application development |
+| **[.github](https://github.com/unizhq/.github)** | Organization profile & community defaults |
 
 Production: **Cloudflare Pages** for the UniZ portal (`uniz.rguktong.in`) and the college site (`rguktong.in`); **VPS** for `gateway-api` → microservices, Postgres (localhost/cni0 only), Redis, VitePress docs, SSH-tunnel observability. Legacy `uniz-api` monolith is gone; the current Play Store TWA lives in `pomelo/apps/uniz-android-twa`, and `uniz-app` is set aside for future native Android app development.
 
@@ -25,18 +25,18 @@ Production: **Cloudflare Pages** for the UniZ portal (`uniz.rguktong.in`) and th
 
 ### Start here
 
-1. Clone [pomelo](https://github.com/uniz-rguktong/pomelo)
-2. Read [STRUCTURE.md](https://github.com/uniz-rguktong/pomelo/blob/main/STRUCTURE.md) · [ops index](https://github.com/uniz-rguktong/pomelo/blob/main/docs/ops/INDEX.md) · [live docs](https://api-uniz.rguktong.in/docs) · [UI guide (trainers)](https://github.com/uniz-rguktong/pomelo/blob/main/docs/guides/UniZ-UI-Guidance.docx)
-3. Local setup: [CONTRIBUTING.md](https://github.com/uniz-rguktong/pomelo/blob/main/CONTRIBUTING.md)
+1. Clone [pomelo](https://github.com/unizhq/pomelo)
+2. Read [STRUCTURE.md](https://github.com/unizhq/pomelo/blob/main/STRUCTURE.md) · [ops index](https://github.com/unizhq/pomelo/blob/main/docs/ops/INDEX.md) · [live docs](https://api-uniz.rguktong.in/docs) · [UI guide (trainers)](https://github.com/unizhq/pomelo/blob/main/docs/guides/UniZ-UI-Guidance.docx)
+3. Local setup: [CONTRIBUTING.md](https://github.com/unizhq/pomelo/blob/main/CONTRIBUTING.md)
 
 ### Contribute
 
-UniZ is built by students across RGUKT. Start with a [good first issue](https://github.com/uniz-rguktong/pomelo/issues?q=is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING](https://github.com/uniz-rguktong/.github/blob/main/CONTRIBUTING.md), ask in [Discussions](https://github.com/uniz-rguktong/pomelo/discussions).
+UniZ is built by students across RGUKT. Start with a [good first issue](https://github.com/unizhq/pomelo/issues?q=is%3Aopen+label%3A%22good+first+issue%22), read [CONTRIBUTING](https://github.com/unizhq/.github/blob/main/CONTRIBUTING.md), ask in [Discussions](https://github.com/unizhq/pomelo/discussions).
 
 ### Links
 
 - Portal: [uniz.rguktong.in](https://uniz.rguktong.in)
 - Landing: [rguktong.in](https://rguktong.in)
 - Docs: [api-uniz.rguktong.in/docs](https://api-uniz.rguktong.in/docs)
-- UI guide: [docs/guides](https://github.com/uniz-rguktong/pomelo/tree/main/docs/guides)
-- Security: [SECURITY.md](https://github.com/uniz-rguktong/.github/blob/main/SECURITY.md)
+- UI guide: [docs/guides](https://github.com/unizhq/pomelo/tree/main/docs/guides)
+- Security: [SECURITY.md](https://github.com/unizhq/.github/blob/main/SECURITY.md)

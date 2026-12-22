@@ -1,6 +1,6 @@
 # UniZ | University Intelligence Engine
 
-[![VPS Automated Deployment](https://github.com/uniz-rguktong/pomelo/actions/workflows/deploy.yml/badge.svg)](https://github.com/uniz-rguktong/pomelo/actions/workflows/deploy.yml)
+[![VPS Automated Deployment](https://github.com/unizhq/pomelo/actions/workflows/deploy.yml/badge.svg)](https://github.com/unizhq/pomelo/actions/workflows/deploy.yml)
 
 **New here?** [Handover](docs/HANDOVER.md) · **Live docs:** [api-uniz.rguktong.in/docs](https://api-uniz.rguktong.in/docs) · **Action flows:** [docs/system/action-flows](https://api-uniz.rguktong.in/docs/system/action-flows) · **UI guide (trainers):** [docs/guides/UniZ-UI-Guidance.docx](docs/guides/UniZ-UI-Guidance.docx) · **Ops:** [docs/ops/INDEX.md](docs/ops/INDEX.md) · **Secrets:** [docs/ops/SECRETS.md](docs/ops/SECRETS.md)
 
@@ -103,7 +103,7 @@ You do **not** need production passwords or VPS access.
 ### A — Full stack in Docker (fastest demo)
 
 ```bash
-git clone https://github.com/uniz-rguktong/pomelo.git
+git clone https://github.com/unizhq/pomelo.git
 cd pomelo
 cp .env.example .env
 make up && make seed

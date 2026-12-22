@@ -13,7 +13,7 @@ source "$(dirname "$0")/../deploy/deploy-common.sh"
 export DEPLOY_CONTEXT="${DEPLOY_CONTEXT:-GITHUB_ACTIONS}"
 export DOCKER_BUILDKIT=1
 
-IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/uniz-rguktong}"
+IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/unizhq}"
 DEPLOY_TAG="${DEPLOY_TAG:-${GITHUB_SHA:-}}"
 if [ -z "$DEPLOY_TAG" ]; then
   echo "[Error] DEPLOY_TAG or GITHUB_SHA is required"

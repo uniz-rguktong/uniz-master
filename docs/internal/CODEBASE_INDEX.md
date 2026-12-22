@@ -1,7 +1,7 @@
 # UniZ Codebase Index
 
 > **For AI assistants:** Read this file first when exploring the repo.  
-> **Repo:** `uniz-rguktong/pomelo` · **Prod:** https://uniz.rguktong.in · **API:** `/api/v1` (same-origin via nginx)  
+> **Repo:** `unizhq/pomelo` · **Prod:** https://uniz.rguktong.in · **API:** `/api/v1` (same-origin via nginx)  
 > **Last indexed:** 2026-07-03
 
 ---
