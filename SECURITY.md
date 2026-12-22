@@ -6,7 +6,7 @@ UniZ holds real student data (grades, attendance, outpass records), so we take r
 
 Please don't open a public issue.
 
-- Preferred: use GitHub's private reporting on the affected repo (Security tab, "Report a vulnerability"). For most things that's [uniz-master](https://github.com/uniz-rguktong/uniz-master/security/advisories/new).
+- Preferred: use GitHub's private reporting on the affected repo (Security tab, "Report a vulnerability"). For most things that's [pomelo](https://github.com/uniz-rguktong/pomelo/security/advisories/new).
 - Or email uniz@rguktong.ac.in.
 
 Include what you found, steps to reproduce and what an attacker could do with it. We'll reply within 3 days and keep you posted until it's fixed. Please give us time to ship a fix before talking about it publicly.
