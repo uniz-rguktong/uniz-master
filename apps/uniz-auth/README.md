@@ -56,4 +56,4 @@ Refer to the `infra` documentation for orchestrated deployment instructions.
 
 ---
 
-> Part of [`uniz-master`](../../README.md). Uses `@uniz/shared` for role normalization, JWT schemas, session-gate revocation, and rate limiting.
+> Part of [`pomelo`](../../README.md). Uses `@uniz/shared` for role normalization, JWT schemas, session-gate revocation, and rate limiting.

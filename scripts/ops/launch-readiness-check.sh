@@ -43,8 +43,8 @@ check() {
     if [[ -f /root/.uniz_last_deploy_sha ]]; then
       echo ""
       echo "[Deploy] last successful SHA: $(head -c 7 /root/.uniz_last_deploy_sha)"
-      if [[ -d /root/uniz-master-main/.git ]]; then
-        echo "[Deploy] git HEAD:            $(git -C /root/uniz-master-main rev-parse --short HEAD)"
+      if [[ -d /root/pomelo-main/.git ]]; then
+        echo "[Deploy] git HEAD:            $(git -C /root/pomelo-main rev-parse --short HEAD)"
       fi
     fi
   fi

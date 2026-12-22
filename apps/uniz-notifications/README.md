@@ -25,4 +25,4 @@ npm install
 npm run dev
 ```
 
-> Part of [`uniz-master`](../../README.md).
+> Part of [`pomelo`](../../README.md).

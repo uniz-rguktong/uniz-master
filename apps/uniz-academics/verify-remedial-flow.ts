@@ -94,7 +94,7 @@ async function processExcel(filePath: string) {
 }
 
 const filePath =
-  "/Users/sreecharandesu/Projects/uniz-master/tests/data/grades_upload/O21_E4_SEM-2.xlsx";
+  "/Users/sreecharandesu/Projects/pomelo/tests/data/grades_upload/O21_E4_SEM-2.xlsx";
 
 processExcel(filePath)
   .then(() => console.log("Processing finished."))

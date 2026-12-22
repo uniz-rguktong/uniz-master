@@ -17,7 +17,7 @@ PROD_API="https://api-uniz.rguktong.in/api/v1"
 PROD_LANDING_API="https://landing-api.rguktong.in"
 PROD_VAULT="/root/uniz-secrets.env"
 PROD_MANIFEST="/root/.uniz_k8s_image_tags.json"
-PROD_WORK_DIR="/root/uniz-master-main"
+PROD_WORK_DIR="/root/pomelo-main"
 PROD_OVERLAY="infra/kubernetes/overlays/production"
 
 fail() { echo "[deploy-guard] $*" >&2; exit 1; }

@@ -1795,7 +1795,7 @@
                       "key": "file",
                       "type": "file",
                       "src": [
-                        "/Users/sreecharandesu/Projects/uniz-master/tests/data/full_batch_attendance.xlsx"
+                        "/Users/sreecharandesu/Projects/pomelo/tests/data/full_batch_attendance.xlsx"
                       ]
                     }
                   ]
@@ -1843,7 +1843,7 @@
                       "key": "file",
                       "type": "file",
                       "src": [
-                        "/Users/sreecharandesu/Projects/uniz-master/tests/data/full_batch_grades.xlsx"
+                        "/Users/sreecharandesu/Projects/pomelo/tests/data/full_batch_grades.xlsx"
                       ]
                     }
                   ]
@@ -2310,7 +2310,7 @@
                       "key": "file",
                       "type": "file",
                       "src": [
-                        "/Users/sreecharandesu/Projects/uniz-master/tests/data/full_batch_attendance.xlsx"
+                        "/Users/sreecharandesu/Projects/pomelo/tests/data/full_batch_attendance.xlsx"
                       ]
                     }
                   ]
@@ -2358,7 +2358,7 @@
                       "key": "file",
                       "type": "file",
                       "src": [
-                        "/Users/sreecharandesu/Projects/uniz-master/tests/data/full_batch_grades.xlsx"
+                        "/Users/sreecharandesu/Projects/pomelo/tests/data/full_batch_grades.xlsx"
                       ]
                     }
                   ]

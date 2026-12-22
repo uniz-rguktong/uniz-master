@@ -1,7 +1,7 @@
 # UniZ Codebase Index
 
 > **For AI assistants:** Read this file first when exploring the repo.  
-> **Repo:** `uniz-rguktong/uniz-master` · **Prod:** https://uniz.rguktong.in · **API:** `/api/v1` (same-origin via nginx)  
+> **Repo:** `uniz-rguktong/pomelo` · **Prod:** https://uniz.rguktong.in · **API:** `/api/v1` (same-origin via nginx)  
 > **Last indexed:** 2026-07-03
 
 ---
@@ -218,7 +218,7 @@ Service ↔ app dir mapping: `scripts/deploy/deploy-common.sh` → `infra_yaml_t
 
 Concurrency: `vps-deploy-main` with `cancel-in-progress: true`.
 
-VPS work dir: `/root/uniz-master-main`. Secrets: `/root/uniz-secrets.env` via `scripts/deploy/render-vps-secrets.sh`.
+VPS work dir: `/root/pomelo-main`. Secrets: `/root/uniz-secrets.env` via `scripts/deploy/render-vps-secrets.sh`.
 
 ### Important scripts
 
@@ -281,7 +281,7 @@ VPS work dir: `/root/uniz-master-main`. Secrets: `/root/uniz-secrets.env` via `s
 ## 11. Directory tree (abbreviated)
 
 ```
-uniz-master/
+pomelo/
 ├── apps/
 │   ├── uniz-portal/          # React SPA (npm name: uniz)
 │   ├── uniz-gateway/           # API gateway

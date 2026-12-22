@@ -13,7 +13,7 @@ git push origin main
 # 2. Remote Deployment
 echo "🌐 Starting VPS Deployment (Surefire Mode)..."
 ssh -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_HOST} "/bin/bash -s" << 'EOF'
-  cd /root/uniz-master
+  cd /root/pomelo
   
   echo "📥 Updating local repository on VPS..."
   git fetch origin main

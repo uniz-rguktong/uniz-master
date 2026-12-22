@@ -5,7 +5,7 @@ import { portalPrimaryButtonClass } from "@/lib/portal-ui";
 import { cn } from "@/lib/utils";
 import { hasPortalSession } from "@/utils/portalSession";
 
-const REPO_URL = "https://github.com/uniz-rguktong/uniz-master";
+const REPO_URL = "https://github.com/uniz-rguktong/pomelo";
 
 function DevelopersBody() {
   return (

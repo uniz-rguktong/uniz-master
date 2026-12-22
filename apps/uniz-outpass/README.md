@@ -22,4 +22,4 @@ npx prisma db push
 npm run dev   # http://localhost:3003
 ```
 
-> Part of [`uniz-master`](../../README.md).
+> Part of [`pomelo`](../../README.md).

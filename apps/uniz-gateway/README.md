@@ -32,4 +32,4 @@ npm run build
 npm start   # default PORT=3000
 ```
 
-> Part of [`uniz-master`](../../README.md).
+> Part of [`pomelo`](../../README.md).

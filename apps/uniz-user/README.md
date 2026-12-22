@@ -56,4 +56,4 @@ Refer to the `infra` documentation for orchestrated deployment instructions.
 
 ---
 
-> Part of [`uniz-master`](../../README.md). Also hosts grievance workflows (`/api/v1/grievance/*`), campus banners (`cms`), and image processing (`sharp`).
+> Part of [`pomelo`](../../README.md). Also hosts grievance workflows (`/api/v1/grievance/*`), campus banners (`cms`), and image processing (`sharp`).

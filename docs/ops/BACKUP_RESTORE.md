@@ -25,7 +25,7 @@ Deploy prefers the existing vault (`UNIZ_USE_EXISTING_VAULT=true`) and syncs it 
 On the VPS:
 
 ```bash
-CONFIRM=1 SERVICE=auth bash /root/uniz-master-main/scripts/ops/postgres-restore-drill.sh
+CONFIRM=1 SERVICE=auth bash /root/pomelo-main/scripts/ops/postgres-restore-drill.sh
 ```
 
 This creates `uniz_restore_drill`, loads the newest matching dump, runs `SELECT 1` + table counts, then leaves the DB for inspection. Drop when done:

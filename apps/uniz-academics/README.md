@@ -56,4 +56,4 @@ Refer to the `infra` documentation for orchestrated deployment instructions.
 
 ---
 
-> Part of [`uniz-master`](../../README.md). Uses `@uniz/shared` for engineering branch resolution, RBAC helpers, and bulk grade/attendance/PDF jobs.
+> Part of [`pomelo`](../../README.md). Uses `@uniz/shared` for engineering branch resolution, RBAC helpers, and bulk grade/attendance/PDF jobs.

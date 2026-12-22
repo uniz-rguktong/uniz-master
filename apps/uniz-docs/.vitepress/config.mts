@@ -69,7 +69,7 @@ export default defineConfig({
       { text: 'API Reference', link: '/api/platform/gateway' },
       {
         text: 'GitHub',
-        link: 'https://github.com/uniz-rguktong/uniz-master',
+        link: 'https://github.com/uniz-rguktong/pomelo',
       },
     ],
     search: { provider: 'local' },
@@ -194,7 +194,7 @@ export default defineConfig({
       ],
     },
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/uniz-rguktong/uniz-master' },
+      { icon: 'github', link: 'https://github.com/uniz-rguktong/pomelo' },
     ],
   },
   markdown: {

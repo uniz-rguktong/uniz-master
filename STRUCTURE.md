@@ -3,7 +3,7 @@
 Industry-style layout. **`apps/` and `packages/` are stable** (CI, workspaces, K3s).
 
 ```text
-uniz-master/
+pomelo/
 ├── apps/                    # npm workspaces (microservices + portal + landing)
 ├── packages/                # shared libraries (@uniz/shared)
 ├── docker/

@@ -65,7 +65,7 @@ jobs:
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
     env:
       UNIZ_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
-      WORK_DIR: ${{ github.ref == 'refs/heads/main' && '/root/uniz-master-main' || vars.UNIZ_WORK_DIR }}
+      WORK_DIR: ${{ github.ref == 'refs/heads/main' && '/root/pomelo-main' || vars.UNIZ_WORK_DIR }}
       UNIZ_IMAGE_MANIFEST: ${{ github.ref == 'refs/heads/main' && '/root/.uniz_k8s_image_tags.json' || vars.UNIZ_IMAGE_MANIFEST }}
     outputs:
       has_builds: ${{ steps.plan.outputs.has_builds }}
@@ -234,7 +234,7 @@ jobs:
           UNIZ_USE_EXISTING_VAULT: "true"
           UNIZ_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
           GITHUB_REF: ${{ github.ref }}
-          WORK_DIR: ${{ github.ref == 'refs/heads/main' && '/root/uniz-master-main' || vars.UNIZ_WORK_DIR }}
+          WORK_DIR: ${{ github.ref == 'refs/heads/main' && '/root/pomelo-main' || vars.UNIZ_WORK_DIR }}
           UNIZ_IMAGE_MANIFEST: ${{ github.ref == 'refs/heads/main' && '/root/.uniz_k8s_image_tags.json' || vars.UNIZ_IMAGE_MANIFEST }}
           UNIZ_PLAIN_VAULT: ${{ github.ref == 'refs/heads/main' && '/root/uniz-secrets.env' || vars.UNIZ_PLAIN_VAULT }}
           UNIZ_K8S_OVERLAY: ${{ github.ref == 'refs/heads/main' && 'infra/kubernetes/overlays/production' || vars.UNIZ_K8S_OVERLAY }}

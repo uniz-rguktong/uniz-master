@@ -10,7 +10,7 @@ async function importStudents() {
   console.log("Starting Batch Student Import...");
 
   const admissionDataDir =
-    "/Users/sreecharandesu/Projects/uniz-master/admissiondata";
+    "/Users/sreecharandesu/Projects/pomelo/admissiondata";
 
   const files = [
     { name: "2020-21_RGUKT AP_ONGOLE(20)F.xlsx", year: "E4", sheet: 1 }, // Changed to E4 as per system logic

@@ -84,7 +84,7 @@ To let someone approve **and** merge (i.e. act as a reviewer/merger):
    - Or via CLI:
      ```bash
      # append a user to the allowed pushers on main
-     gh api -X POST repos/uniz-rguktong/uniz-master/branches/main/protection/restrictions/users \
+     gh api -X POST repos/uniz-rguktong/pomelo/branches/main/protection/restrictions/users \
        -f "users[]=their-username"
      ```
 

@@ -7,7 +7,7 @@ export KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
 
 GITHUB_REF_NAME="${GITHUB_REF_NAME:-main}"
 GITHUB_SHA="${GITHUB_SHA:?GITHUB_SHA is required}"
-WORK_DIR="${WORK_DIR:-/root/uniz-master-${GITHUB_REF_NAME}}"
+WORK_DIR="${WORK_DIR:-/root/pomelo-${GITHUB_REF_NAME}}"
 export UNIZ_PLAIN_VAULT="${UNIZ_PLAIN_VAULT:-/root/uniz-secrets.env}"
 export UNIZ_IMAGE_MANIFEST="${UNIZ_IMAGE_MANIFEST:-/root/.uniz_k8s_image_tags.json}"
 export UNIZ_K8S_OVERLAY="${UNIZ_K8S_OVERLAY:-infra/kubernetes/overlays/production}"
@@ -25,10 +25,11 @@ echo "[CI] Triggered by ${GITHUB_ACTOR:-unknown} — sha=${GITHUB_SHA:0:7}"
 
 if [ ! -d "$WORK_DIR/.git" ]; then
   echo "[Setup] Cloning into $WORK_DIR"
-  git clone https://github.com/uniz-rguktong/uniz-master.git "$WORK_DIR"
+  git clone https://github.com/uniz-rguktong/pomelo.git "$WORK_DIR"
 fi
 
 cd "$WORK_DIR"
+git remote set-url origin https://github.com/uniz-rguktong/pomelo.git
 git fetch origin "$GITHUB_REF_NAME"
 # Discard manual/rsync edits on VPS so checkout never blocks CI deploys
 git reset --hard "origin/$GITHUB_REF_NAME"

@@ -22,4 +22,4 @@ npm run lint:hex   # design-token hex enforcement
 npm test           # node tests + OG metadata assertion
 ```
 
-> Part of [`uniz-master`](../../README.md).
+> Part of [`pomelo`](../../README.md).

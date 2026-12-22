@@ -19,4 +19,4 @@ npm test
 
 Formatted and checked in CI via root `npm run format:check`.
 
-> Part of [`uniz-master`](../../README.md).
+> Part of [`pomelo`](../../README.md).

@@ -461,7 +461,7 @@ def run():
     chapters_content = generate_chapters()
     output_content = TEMPLATE.replace("{CHAPTERS}", chapters_content)
     
-    with open("/Users/sreecharandesu/Projects/uniz-master/docs/doc.tex", "w") as f:
+    with open("/Users/sreecharandesu/Projects/pomelo/docs/doc.tex", "w") as f:
         f.write(output_content)
     print("Done generated document to doc.tex")
 
