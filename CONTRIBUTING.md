@@ -1,12 +1,12 @@
 # Contributing to UniZ
 
-UniZ is built and maintained by students at RGUKT. Anyone can contribute, and most of the work happens in [pomelo](https://github.com/uniz-rguktong/pomelo).
+UniZ is built and maintained by students at RGUKT. Anyone can contribute, and most of the work happens in [pomelo](https://github.com/unizhq/pomelo).
 
 ## First PR in 5 steps
 
-1. Pick an issue labeled [`good first issue`](https://github.com/uniz-rguktong/pomelo/issues?q=is%3Aopen+label%3A%22good+first+issue%22) and comment that you're taking it.
+1. Pick an issue labeled [`good first issue`](https://github.com/unizhq/pomelo/issues?q=is%3Aopen+label%3A%22good+first+issue%22) and comment that you're taking it.
 2. Fork the repo and branch off `main` (`fix/short-name` or `feat/short-name`).
-3. Set up locally with the [setup guide](https://github.com/uniz-rguktong/pomelo/blob/main/CONTRIBUTING.md). You don't need any production secrets, `secrets.env.example` is enough.
+3. Set up locally with the [setup guide](https://github.com/unizhq/pomelo/blob/main/CONTRIBUTING.md). You don't need any production secrets, `secrets.env.example` is enough.
 4. Run the same checks CI runs before you push (lint, typecheck, tests, build).
 5. Open a PR using the template and link the issue (`Closes #123`).
 

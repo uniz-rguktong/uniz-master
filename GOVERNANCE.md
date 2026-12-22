@@ -9,7 +9,7 @@ UniZ is a student run project. This is how it works today. It will change as mor
 - **Reviewer**: owns an area in `CODEOWNERS` and reviews PRs there.
 - **Maintainer**: merges PRs, manages releases and production deploys. Right now that's @sreecharan-desu.
 
-How to move up is in the [contributor ladder](https://github.com/uniz-rguktong/pomelo/blob/main/docs/org/contributor-ladder.md).
+How to move up is in the [contributor ladder](https://github.com/unizhq/pomelo/blob/main/docs/org/contributor-ladder.md).
 
 ## Decisions
 
