@@ -4,6 +4,16 @@
 
 **New here?** [Handover](docs/HANDOVER.md) · **Live docs:** [api-uniz.rguktong.in/docs](https://api-uniz.rguktong.in/docs) · **Action flows:** [docs/system/action-flows](https://api-uniz.rguktong.in/docs/system/action-flows) · **UI guide (trainers):** [docs/guides/UniZ-UI-Guidance.docx](docs/guides/UniZ-UI-Guidance.docx) · **Ops:** [docs/ops/INDEX.md](docs/ops/INDEX.md) · **Secrets:** [docs/ops/SECRETS.md](docs/ops/SECRETS.md)
 
+**Results, attendance, registration and campus admin for RGUKT Ongole, in one place.**
+
+## The problem
+
+Students need their results, attendance, semester registration and campus notices in one place they can trust. The exam cell and admins need one system to run all of it, without chasing spreadsheets and notice boards.
+
+## What UniZ does
+
+UniZ is the exam-cell, attendance and campus admin platform for RGUKT Ongole. Students and faculty sign in at [uniz.rguktong.in](https://uniz.rguktong.in). Admins publish results, manage attendance and update the college site, [rguktong.in](https://rguktong.in), from the same portal. Contributors are welcome: pick a [good first issue](https://github.com/unizhq/pomelo/issues?q=is%3Aopen+label%3A%22good+first+issue%22) and read [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Architecture
 
 <img width="1379" height="1141" alt="image" src="https://github.com/user-attachments/assets/e1a7c496-4754-4ef8-b045-f26dd9684317" />
@@ -20,7 +30,7 @@ UniZ runs on a **single VPS + Cloudflare free**:
 | **VPS (k3s)** | APIs, VitePress docs, landing-api, Postgres, Redis, uploads, observability |
 | **Off-box** | AWS SES for mail only |
 
-There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. Org repos: **`pomelo`** (platform monorepo) and **`.github`** (org profile).
+There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. The org's code lives in **`pomelo`**, the platform monorepo.
 
 ### Request path
 
