@@ -135,7 +135,7 @@ final_tex = preamble + "\n" + body
 final_tex = final_tex.replace('\\newpage\\listoffigures', '% \\newpage\\listoffigures')
 final_tex = final_tex.replace('\\newpage\\listoftables', '% \\newpage\\listoftables')
 
-with open('/Users/sreecharandesu/Projects/uniz-master/docs/doc.tex', 'w') as f:
+with open('/Users/sreecharandesu/Projects/pomelo/docs/doc.tex', 'w') as f:
     f.write(final_tex)
 
 print("Merged uniz_report.tex into doc.tex with IEEEtran styling.")
