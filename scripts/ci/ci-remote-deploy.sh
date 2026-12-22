@@ -25,11 +25,11 @@ echo "[CI] Triggered by ${GITHUB_ACTOR:-unknown} — sha=${GITHUB_SHA:0:7}"
 
 if [ ! -d "$WORK_DIR/.git" ]; then
   echo "[Setup] Cloning into $WORK_DIR"
-  git clone https://github.com/uniz-rguktong/pomelo.git "$WORK_DIR"
+  git clone https://github.com/unizhq/pomelo.git "$WORK_DIR"
 fi
 
 cd "$WORK_DIR"
-git remote set-url origin https://github.com/uniz-rguktong/pomelo.git
+git remote set-url origin https://github.com/unizhq/pomelo.git
 git fetch origin "$GITHUB_REF_NAME"
 # Discard manual/rsync edits on VPS so checkout never blocks CI deploys
 git reset --hard "origin/$GITHUB_REF_NAME"
@@ -74,9 +74,9 @@ fi
 export DEPLOY_SHA="$GITHUB_SHA"
 export DEPLOY_BEFORE_SHA="${GITHUB_BEFORE_SHA:-}"
 export USE_GHCR="${USE_GHCR:-true}"
-export IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/uniz-rguktong}"
+export IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/unizhq}"
 export GHCR_PULL_TOKEN="${GHCR_PULL_TOKEN:-}"
-export GHCR_USERNAME="${GHCR_USERNAME:-uniz-rguktong}"
+export GHCR_USERNAME="${GHCR_USERNAME:-unizhq}"
 
 COMMIT_MSG="$(git log -1 --pretty=%B)"
 if [ "${FORCE_REBUILD:-}" = "true" ]; then

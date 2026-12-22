@@ -28,7 +28,7 @@ See [docs/local/LOCAL_SETUP.md](./docs/local/LOCAL_SETUP.md) for macOS, Linux, W
 ### Quick start
 
 ```bash
-git clone https://github.com/uniz-rguktong/pomelo.git
+git clone https://github.com/unizhq/pomelo.git
 cd pomelo
 cp secrets.env.example secrets.env   # safe dev placeholders
 npm run setup:local                  # infra + deps + env sync + Prisma

@@ -54,7 +54,7 @@ services:
     restart: always
 
   uniz-gateway:
-    image: ghcr.io/uniz-rguktong/uniz-gateway:latest
+    image: ghcr.io/unizhq/uniz-gateway:latest
     container_name: uniz-gateway
     ports:
       - "8080:80"
@@ -66,7 +66,7 @@ services:
     restart: always
 
   uniz-gateway-api:
-    image: ghcr.io/uniz-rguktong/uniz-gateway-api:latest
+    image: ghcr.io/unizhq/uniz-gateway-api:latest
     deploy:
       mode: replicated
       replicas: 3
@@ -77,14 +77,14 @@ services:
     restart: always
 
   uniz-portal:
-    image: ghcr.io/uniz-rguktong/uniz-portal:latest
+    image: ghcr.io/unizhq/uniz-portal:latest
     container_name: uniz-portal
     ports:
       - "8081:80"
     restart: always
 
   uniz-auth-service:
-    image: ghcr.io/uniz-rguktong/uniz-auth-service:latest
+    image: ghcr.io/unizhq/uniz-auth-service:latest
     container_name: uniz-auth-service
     init: true
     env_file: .env
@@ -103,7 +103,7 @@ services:
     restart: always
 
   uniz-user-service:
-    image: ghcr.io/uniz-rguktong/uniz-user-service:latest
+    image: ghcr.io/unizhq/uniz-user-service:latest
     container_name: uniz-user-service
     init: true
     env_file: .env
@@ -122,7 +122,7 @@ services:
     restart: always
 
   uniz-outpass-service:
-    image: ghcr.io/uniz-rguktong/uniz-outpass-service:latest
+    image: ghcr.io/unizhq/uniz-outpass-service:latest
     container_name: uniz-outpass-service
     init: true
     env_file: .env
@@ -141,7 +141,7 @@ services:
     restart: always
 
   uniz-academics-service:
-    image: ghcr.io/uniz-rguktong/uniz-academics-service:latest
+    image: ghcr.io/unizhq/uniz-academics-service:latest
     container_name: uniz-academics-service
     init: true
     env_file: .env
@@ -160,7 +160,7 @@ services:
     restart: always
 
   uniz-files-service:
-    image: ghcr.io/uniz-rguktong/uniz-files-service:latest
+    image: ghcr.io/unizhq/uniz-files-service:latest
     container_name: uniz-files-service
     init: true
     env_file: .env
@@ -176,7 +176,7 @@ services:
     restart: always
 
   uniz-mail-service:
-    image: ghcr.io/uniz-rguktong/uniz-mail-service:latest
+    image: ghcr.io/unizhq/uniz-mail-service:latest
     container_name: uniz-mail-service
     init: true
     env_file: .env
@@ -195,7 +195,7 @@ services:
     restart: always
 
   uniz-notification-service:
-    image: ghcr.io/uniz-rguktong/uniz-notification-service:latest
+    image: ghcr.io/unizhq/uniz-notification-service:latest
     container_name: uniz-notification-service
     init: true
     env_file: .env
@@ -213,7 +213,7 @@ services:
     restart: always
 
   uniz-cron-service:
-    image: ghcr.io/uniz-rguktong/uniz-cron-service:latest
+    image: ghcr.io/unizhq/uniz-cron-service:latest
     container_name: uniz-cron-service
     init: true
     env_file: .env

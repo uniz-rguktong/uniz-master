@@ -238,7 +238,7 @@ ensure_ghcr_pull_secret() {
     echo "[GHCR] No GHCR_PULL_TOKEN — assuming public packages or pre-configured pull secret."
     return 0
   fi
-  local user="${GHCR_USERNAME:-uniz-rguktong}"
+  local user="${GHCR_USERNAME:-unizhq}"
   echo "[GHCR] Syncing image pull secret ghcr-pull..."
   kubectl create secret docker-registry ghcr-pull \
     --docker-server=ghcr.io \
@@ -600,7 +600,7 @@ deploy_logic() {
   if [ "$DEPLOY_CONTEXT" = "GITHUB_ACTIONS" ]; then
     USE_GHCR="${USE_GHCR:-true}"
   fi
-  IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/uniz-rguktong}"
+  IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/unizhq}"
 
   STATE_FILE="/root/.uniz_last_deploy_sha"
   PREV_SHA=""
@@ -1017,7 +1017,7 @@ else
     export WORK_DIR="/root/pomelo-$CURRENT_BRANCH"
     if [ ! -d "\$WORK_DIR" ]; then
       echo "[Setup] Creating isolated directory for $CURRENT_BRANCH..."
-      git clone https://github.com/uniz-rguktong/pomelo.git "\$WORK_DIR"
+      git clone https://github.com/unizhq/pomelo.git "\$WORK_DIR"
     fi
     cd "\$WORK_DIR"
     git fetch origin $CURRENT_BRANCH

@@ -49,7 +49,7 @@ The platform is tuned for high concurrency. Ensure `ip_local_port_range` is expa
 Clone the Master Vault to the VPS home directory:
 
 ```bash
-git clone https://github.com/uniz-rguktong/pomelo.git
+git clone https://github.com/unizhq/pomelo.git
 cd pomelo
 ```
 

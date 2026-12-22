@@ -8,7 +8,7 @@ set -euo pipefail
 RUNNER_VERSION="${RUNNER_VERSION:-2.323.0}"
 RUNNER_DIR="${RUNNER_DIR:-/opt/actions-runner}"
 RUNNER_LABELS="${RUNNER_LABELS:-self-hosted,linux,uniz-vps}"
-REPO="${GITHUB_REPOSITORY:-uniz-rguktong/pomelo}"
+REPO="${GITHUB_REPOSITORY:-unizhq/pomelo}"
 
 if [[ -z "${GITHUB_RUNNER_TOKEN:-}" ]]; then
   echo "Set GITHUB_RUNNER_TOKEN from GitHub → Settings → Actions → Runners → New self-hosted runner" >&2

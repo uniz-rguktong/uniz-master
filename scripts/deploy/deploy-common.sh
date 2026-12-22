@@ -113,7 +113,7 @@ resolve_build_paths() {
 ghcr_image_ref() {
   local IMG="$1"
   local TAG="$2"
-  echo "${IMAGE_REGISTRY:-ghcr.io/uniz-rguktong}/${IMG}:${TAG}"
+  echo "${IMAGE_REGISTRY:-ghcr.io/unizhq}/${IMG}:${TAG}"
 }
 
 ghcr_image_exists() {

@@ -25,7 +25,7 @@ for dep, con in containers.items():
     tag = tags.get(dep)
     if not tag:
         continue
-    full = f"ghcr.io/uniz-rguktong/{dep}:{tag}"
+    full = f"ghcr.io/unizhq/{dep}:{tag}"
     print(f"set {dep} -> {full}")
     subprocess.run(
         ["kubectl", "set", "image", f"deployment/{dep}", f"{con}={full}"],

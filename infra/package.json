@@ -16,7 +16,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/uniz-rguktong/uniz-infrastructure.git"
+    "url": "git+https://github.com/unizhq/uniz-infrastructure.git"
   },
   "keywords": [
     "uniz",
@@ -29,9 +29,9 @@
   "license": "MIT",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/uniz-rguktong/uniz-infrastructure/issues"
+    "url": "https://github.com/unizhq/uniz-infrastructure/issues"
   },
-  "homepage": "https://github.com/uniz-rguktong/uniz-infrastructure#readme",
+  "homepage": "https://github.com/unizhq/uniz-infrastructure#readme",
   "dependencies": {
     "@prisma/client": "^7.4.0",
     "@types/node": "^25.2.3",

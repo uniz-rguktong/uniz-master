@@ -69,7 +69,7 @@ export default defineConfig({
       { text: 'API Reference', link: '/api/platform/gateway' },
       {
         text: 'GitHub',
-        link: 'https://github.com/uniz-rguktong/pomelo',
+        link: 'https://github.com/unizhq/pomelo',
       },
     ],
     search: { provider: 'local' },
@@ -194,7 +194,7 @@ export default defineConfig({
       ],
     },
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/uniz-rguktong/pomelo' },
+      { icon: 'github', link: 'https://github.com/unizhq/pomelo' },
     ],
   },
   markdown: {

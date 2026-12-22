@@ -1,6 +1,6 @@
 # UniZ production URLs
 
-Updated 22 November 2026. Canonical topology: [`PRODUCTION_TOPOLOGY.md`](PRODUCTION_TOPOLOGY.md). All application code lives in [`uniz-rguktong/pomelo`](https://github.com/uniz-rguktong/pomelo). The old per-service Vercel apps and separate `uniz-*` service repos are gone.
+Updated 22 November 2026. Canonical topology: [`PRODUCTION_TOPOLOGY.md`](PRODUCTION_TOPOLOGY.md). All application code lives in [`unizhq/pomelo`](https://github.com/unizhq/pomelo). The old per-service Vercel apps and separate `uniz-*` service repos are gone.
 
 ## Public sites
 

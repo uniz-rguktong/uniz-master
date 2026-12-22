@@ -10,7 +10,7 @@ source "$(dirname "$0")/deploy-common.sh"
 MANIFEST="${1:-${UNIZ_IMAGE_MANIFEST:-/root/.uniz_k8s_image_tags.json}}"
 DEPLOY_SHA="${2:-}"
 OVERLAY="$ROOT/${UNIZ_K8S_OVERLAY:-infra/kubernetes/overlays/production}"
-REGISTRY="${IMAGE_REGISTRY:-ghcr.io/uniz-rguktong}"
+REGISTRY="${IMAGE_REGISTRY:-ghcr.io/unizhq}"
 
 mkdir -p "$OVERLAY"
 
