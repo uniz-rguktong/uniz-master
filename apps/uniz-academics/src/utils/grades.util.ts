@@ -76,6 +76,11 @@ export function matchesSemesterSelection(
   const selectedRank = semesterRankFromSelection(year, semester);
   const gradeRank = semesterRank(semesterId);
   if (selectedRank != null && gradeRank != null) {
+    // A year without a semester ranks as its second semester (the CGPA
+    // cutoff), but the selection itself covers both semesters of that year.
+    if (year && !semester) {
+      return gradeRank === selectedRank || gradeRank === selectedRank - 1;
+    }
     return selectedRank === gradeRank;
   }
 
