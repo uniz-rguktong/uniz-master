@@ -1,6 +1,5 @@
-import os
 import urllib.parse
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 from jwt import PyJWTError as JWTError
@@ -9,6 +8,7 @@ from sqlalchemy import text
 from typing import List, Dict, Any
 from fastapi_cache.decorator import cache
 from config import settings
+from dependencies import access_role
 
 # -----------------------------------------------------------------------------
 # 1. ISOLATED JWT SIGNATURE VERIFICATION
@@ -24,12 +24,64 @@ async def verify_jwt_signature(credentials: HTTPAuthorizationCredentials = Depen
     try:
         # Decodes and verifies the signature using your app settings
         payload = jwt.decode(token, settings.JWT_SECURITY_KEY, algorithms=[settings.JWT_ALGORITHM])
-        return payload 
+        return payload
     except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, 
             detail="Invalid or expired token signature"
         )
+
+
+# -----------------------------------------------------------------------------
+# 1b. ROLE CHECKS
+# A valid signature alone is not enough: these endpoints expose student grades,
+# attendance and institution-wide data, so each route also checks the caller.
+# -----------------------------------------------------------------------------
+INSTITUTION_ROLES = {"webadmin", "admin", "dean", "director", "coe"}
+WEBADMIN_ONLY_ROLES = {"webadmin", "admin"}
+
+
+def _forbidden() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Forbidden: you do not have access to this data",
+    )
+
+
+def require_roles(*allowed: str):
+    allowed_set = set(allowed)
+
+    async def checker(payload: dict = Depends(verify_jwt_signature)):
+        if access_role(payload) not in allowed_set:
+            raise _forbidden()
+        return payload
+
+    return checker
+
+
+def _is_self(payload: dict, target_id: str) -> bool:
+    target = str(target_id).strip().lower()
+    if not target:
+        return False
+    return target in {
+        str(payload.get("id") or "").strip().lower(),
+        str(payload.get("username") or "").replace('"', "").strip().lower(),
+    }
+
+
+def require_self_or_roles(param: str, *allowed: str):
+    allowed_set = set(allowed)
+
+    async def checker(
+        request: Request, payload: dict = Depends(verify_jwt_signature)
+    ):
+        if access_role(payload) in allowed_set:
+            return payload
+        if _is_self(payload, request.path_params.get(param, "")):
+            return payload
+        raise _forbidden()
+
+    return checker
 
 # Define the router with the prefix and the JWT dependency attached to all routes
 router = APIRouter(
@@ -74,7 +126,7 @@ async def fetch_records(query: str, params: dict = None) -> List[Dict[str, Any]]
 # 3. ENDPOINTS
 # -----------------------------------------------------------------------------
 
-@router.get("/student/{student_id}/attendance")
+@router.get("/student/{student_id}/attendance", dependencies=[Depends(require_self_or_roles("student_id", *INSTITUTION_ROLES))])
 async def get_student_attendance(student_id: str, response: Response):
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
@@ -89,7 +141,7 @@ async def get_student_attendance(student_id: str, response: Response):
     """
     return await fetch_records(query, {"student_id": student_id})
 
-@router.get("/student/{student_id}/grades-trend")
+@router.get("/student/{student_id}/grades-trend", dependencies=[Depends(require_self_or_roles("student_id", *INSTITUTION_ROLES))])
 async def get_student_grades_trend(student_id: str, response: Response):
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
@@ -103,7 +155,7 @@ async def get_student_grades_trend(student_id: str, response: Response):
     """
     return await fetch_records(query, {"student_id": student_id})
 
-@router.get("/faculty/{faculty_id}/course-stats")
+@router.get("/faculty/{faculty_id}/course-stats", dependencies=[Depends(require_self_or_roles("faculty_id", *INSTITUTION_ROLES))])
 @cache(expire=3600)
 async def get_faculty_course_stats(faculty_id: str):
     query = """
@@ -118,7 +170,7 @@ async def get_faculty_course_stats(faculty_id: str):
     """
     return await fetch_records(query, {"faculty_id": faculty_id})
 
-@router.get("/dean/campus-occupancy")
+@router.get("/dean/campus-occupancy", dependencies=[Depends(require_roles(*INSTITUTION_ROLES))])
 async def get_campus_occupancy(response: Response):
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
@@ -133,7 +185,7 @@ async def get_campus_occupancy(response: Response):
     records = await fetch_records(query)
     return records[0] if records else {"Inside Campus": 0, "Outside Campus": 0}
 
-@router.get("/dean/academic-heatmap")
+@router.get("/dean/academic-heatmap", dependencies=[Depends(require_roles(*INSTITUTION_ROLES))])
 @cache(expire=43200)
 async def get_academic_heatmap():
     query = """
@@ -148,7 +200,7 @@ async def get_academic_heatmap():
     """
     return await fetch_records(query)
 
-@router.get("/dean/grievance-trends")
+@router.get("/dean/grievance-trends", dependencies=[Depends(require_roles(*INSTITUTION_ROLES))])
 @cache(expire=3600)
 async def get_grievance_trends():
     query = """
@@ -161,8 +213,8 @@ async def get_grievance_trends():
 # Previous path. Older portal builds still request it.
 _LEGACY_ANALYTICS_PREFIX = "webmaster"
 
-@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/institution-snapshot", include_in_schema=False)
-@router.get("/webadmin/institution-snapshot")
+@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/institution-snapshot", include_in_schema=False, dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
+@router.get("/webadmin/institution-snapshot", dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
 async def get_institution_snapshot(response: Response):
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
@@ -181,8 +233,8 @@ async def get_institution_snapshot(response: Response):
     records = await fetch_records(query)
     return records[0] if records else {}
 
-@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/branch-distribution", include_in_schema=False)
-@router.get("/webadmin/branch-distribution")
+@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/branch-distribution", include_in_schema=False, dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
+@router.get("/webadmin/branch-distribution", dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
 @cache(expire=3600)
 async def get_branch_distribution():
     query = """
@@ -195,8 +247,8 @@ async def get_branch_distribution():
     """
     return await fetch_records(query)
 
-@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/grievance-summary", include_in_schema=False)
-@router.get("/webadmin/grievance-summary")
+@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/grievance-summary", include_in_schema=False, dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
+@router.get("/webadmin/grievance-summary", dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
 @cache(expire=300)
 async def get_grievance_summary():
     query = """
@@ -207,8 +259,8 @@ async def get_grievance_summary():
     """
     return await fetch_records(query)
 
-@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/upload-health", include_in_schema=False)
-@router.get("/webadmin/upload-health")
+@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/upload-health", include_in_schema=False, dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
+@router.get("/webadmin/upload-health", dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
 @cache(expire=300)
 async def get_upload_health():
     query = """
@@ -224,8 +276,8 @@ async def get_upload_health():
     for r in records: r['date'] = str(r['date'])
     return records
 
-@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/system-users", include_in_schema=False)
-@router.get("/webadmin/system-users")
+@router.get(f"/{_LEGACY_ANALYTICS_PREFIX}/system-users", include_in_schema=False, dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
+@router.get("/webadmin/system-users", dependencies=[Depends(require_roles(*WEBADMIN_ONLY_ROLES))])
 @cache(expire=3600)
 async def get_system_user_distribution():
     query = """

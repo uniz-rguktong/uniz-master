@@ -7,7 +7,6 @@ from database import get_db
 import models
 import schemas
 from dependencies import AdminRole
-from typing import List
 
 router = APIRouter(prefix="/api/academics", tags=["Academics"])
 
