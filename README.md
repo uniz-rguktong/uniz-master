@@ -20,7 +20,7 @@ UniZ runs on a **single VPS + Cloudflare free**:
 | **VPS (k3s)** | APIs, VitePress docs, landing-api, Postgres, Redis, uploads, observability |
 | **Off-box** | AWS SES for mail only |
 
-There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. Org repos: **`pomelo`** (platform monorepo), **`uniz-app`** (future native Android application development), and **`.github`** (org profile).
+There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. Org repos: **`pomelo`** (platform monorepo) and **`.github`** (org profile).
 
 ### Request path
 
