@@ -49,8 +49,8 @@ The platform is tuned for high concurrency. Ensure `ip_local_port_range` is expa
 Clone the Master Vault to the VPS home directory:
 
 ```bash
-git clone https://github.com/uniz-rguktong/uniz-master.git
-cd uniz-master
+git clone https://github.com/uniz-rguktong/pomelo.git
+cd pomelo
 ```
 
 ### 2. Dependency Orchestration
@@ -98,4 +98,4 @@ During peak load events (Result announcements):
 
 ---
 
-> Part of [`uniz-master`](../../README.md).
+> Part of [`pomelo`](../../README.md).

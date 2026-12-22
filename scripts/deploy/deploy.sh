@@ -1014,10 +1014,10 @@ else
   echo "[SSH] Dispatching $CURRENT_BRANCH to VPS..."
   VPS_SSH_TARGET="${VPS_SSH_TARGET:-${VPS_USER:-root}@${VPS_HOST:?Set VPS_HOST to the VPS hostname or IP}}"
   ssh -o StrictHostKeyChecking=no "$VPS_SSH_TARGET" << EOF
-    export WORK_DIR="/root/uniz-master-$CURRENT_BRANCH"
+    export WORK_DIR="/root/pomelo-$CURRENT_BRANCH"
     if [ ! -d "\$WORK_DIR" ]; then
       echo "[Setup] Creating isolated directory for $CURRENT_BRANCH..."
-      git clone https://github.com/uniz-rguktong/uniz-master.git "\$WORK_DIR"
+      git clone https://github.com/uniz-rguktong/pomelo.git "\$WORK_DIR"
     fi
     cd "\$WORK_DIR"
     git fetch origin $CURRENT_BRANCH

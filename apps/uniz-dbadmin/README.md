@@ -19,4 +19,4 @@ npm start               # node dist/index.js
 npm run start:access-proxy
 ```
 
-> Part of [`uniz-master`](../../README.md).
+> Part of [`pomelo`](../../README.md).

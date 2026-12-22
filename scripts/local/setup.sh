@@ -22,7 +22,7 @@ done
 if [ "$missing" -eq 1 ]; then
   info ""
   info "Install prerequisites first (Node 20+, Docker, Git):"
-  info "  https://github.com/uniz-rguktong/uniz-master/blob/main/docs/local/LOCAL_SETUP.md#prerequisites"
+  info "  https://github.com/uniz-rguktong/pomelo/blob/main/docs/local/LOCAL_SETUP.md#prerequisites"
   exit 1
 fi
 

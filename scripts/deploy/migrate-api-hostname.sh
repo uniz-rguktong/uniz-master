@@ -3,7 +3,7 @@
 # (free Universal SSL + Cloudflare Tunnel — no $10/mo Total TLS).
 #
 # Run on VPS as root after pulling latest repo:
-#   bash /root/uniz-master-main/scripts/migrate-api-hostname.sh
+#   bash /root/pomelo-main/scripts/migrate-api-hostname.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

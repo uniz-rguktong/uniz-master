@@ -16,7 +16,7 @@ fi
 VPS_HOST="${UNIZ_VPS_HOST:-${VPS_IP:-}}"
 VPS_USER="${UNIZ_VPS_USER:-root}"
 VPS_SSH_KEY="${UNIZ_VPS_SSH_KEY:-}"
-REMOTE_VAULT_SCRIPT="/root/uniz-master-main/scripts/ops/vps-vault-remote.sh"
+REMOTE_VAULT_SCRIPT="/root/pomelo-main/scripts/ops/vps-vault-remote.sh"
 LOCAL_REMOTE_SCRIPT="$ROOT/scripts/ops/vps-vault-remote.sh"
 
 usage() {

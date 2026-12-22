@@ -1,7 +1,7 @@
 import os
 import re
 
-DOCS_DIR = "/Users/sreecharandesu/Projects/uniz-master/apps/uniz-docs"
+DOCS_DIR = "/Users/sreecharandesu/Projects/pomelo/apps/uniz-docs"
 
 def convert_md_to_tex(text):
     # Very basic MD to LaTeX conversion for technical docs
@@ -182,7 +182,7 @@ def generate():
     out = out.replace('{FACULTY_CONTENT}', faculty)
     out = out.replace('{API_CONTENT}', api)
     
-    with open('/Users/sreecharandesu/Projects/uniz-master/docs/doc.tex', 'w') as f:
+    with open('/Users/sreecharandesu/Projects/pomelo/docs/doc.tex', 'w') as f:
         f.write(out)
 
 if __name__ == "__main__":

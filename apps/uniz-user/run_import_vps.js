@@ -16,7 +16,7 @@ async function importStudents() {
   console.log("Starting Production Student Import on VPS...");
 
   // Correct path for VPS
-  const admissionDataDir = "/root/uniz-master/admissiondata";
+  const admissionDataDir = "/root/pomelo/admissiondata";
 
   const files = [
     { name: "2020-21_RGUKT AP_ONGOLE(20)F.xlsx", year: "E3", sheet: 1 },

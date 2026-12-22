@@ -26,4 +26,4 @@ uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 Or run via root Docker Compose (see [`../../docker/README.md`](../../docker/README.md)).
 
-> Part of [`uniz-master`](../../README.md).
+> Part of [`pomelo`](../../README.md).

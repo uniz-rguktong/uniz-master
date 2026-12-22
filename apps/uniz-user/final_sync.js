@@ -27,7 +27,7 @@ async function finalFix() {
   console.log("Mapping: 2020->E4, 2021->E3, 2022->E2");
   console.log("Action: Profile Sync + Password Reset to idnumber@rguktong");
 
-  const admissionDataDir = "/root/uniz-master/admissiondata";
+  const admissionDataDir = "/root/pomelo/admissiondata";
 
   const files = [
     { name: "2020-21_RGUKT AP_ONGOLE(20)F.xlsx", year: "E4", sheet: 1 },

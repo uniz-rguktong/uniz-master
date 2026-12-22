@@ -89,7 +89,7 @@ The system is a **microservices-based monorepo** using a centralized API Gateway
 
 ## 4. Codebase Intelligence
 
-### Repository Structure `uniz-master`
+### Repository Structure `pomelo`
 
 - **`apps/`**: Source code for all microservices.
   - `uniz-gateway/src/index.ts`: **Critical**. Contains the Regex Router logic.

@@ -3,7 +3,7 @@ set -euo pipefail
 
 VPS_USER="${VPS_USER:-root}"
 VPS_HOST="${VPS_HOST:?Set VPS_HOST to the VPS hostname or IP}"
-VPS_WORK_DIR="${VPS_WORK_DIR:-/root/uniz-master}"
+VPS_WORK_DIR="${VPS_WORK_DIR:-/root/pomelo}"
 
 SERVICES=(
   "uniz-gateway:uniz-gateway:uniz-gateway"
