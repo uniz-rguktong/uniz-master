@@ -88,6 +88,17 @@ export function authAccountsSql(schema: string): string {
   `;
 }
 
+/** Students who finished first-login setup and are not disabled. */
+export function registeredStudentCountSql(schema: string): string {
+  return `
+    SELECT COUNT(*)::int AS count
+    FROM ${schema}."AuthCredential"
+    WHERE role = 'student'
+      AND "isDisabled" = false
+      AND "mustChangePassword" = false
+  `;
+}
+
 /**
  * First-login onboarding for every imported student batch. StudentProfile is
  * the cohort list; AuthCredential carries the issued-password gate, so a

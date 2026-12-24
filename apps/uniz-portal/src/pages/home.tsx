@@ -8,11 +8,34 @@ import { UNIZ_CAMPUS_LABEL } from "../constants/branding";
 import { prefetchTurnstile } from "../utils/prefetchTurnstile";
 import { Button } from "@/components/Button";
 import { Tile } from "@/components/ui/tile";
+import { Reveal } from "@/components/public/Reveal";
+import { StudentCount } from "@/components/public/StudentCount";
 import {
   CampusIllustration,
   PublicFooter,
   PublicHeader,
 } from "@/components/public/PublicFrame";
+
+const SERVICES = [
+  {
+    icon: GraduationCap,
+    label: "Results",
+    line: "Semester results and subjects.",
+    path: "/student/gradehub",
+  },
+  {
+    icon: CalendarCheck,
+    label: "Attendance",
+    line: "Attendance for each subject.",
+    path: "/student/attendance",
+  },
+  {
+    icon: ClipboardCheck,
+    label: "Registration",
+    line: "Semester registration and deadlines.",
+    path: "/student/registration",
+  },
+];
 
 const Home = () => {
   useIsAuth();
@@ -44,36 +67,36 @@ const Home = () => {
       <PublicHeader />
 
       <main>
-        <section className="mx-auto grid w-full max-w-[1232px] items-center gap-10 px-5 py-10 min-[821px]:grid-cols-[minmax(0,1fr)_520px] min-[821px]:gap-20 min-[821px]:px-10 min-[821px]:py-16">
-          <div>
-            <p className="text-body text-text-2">
-              {UNIZ_CAMPUS_LABEL} campus platform
-            </p>
-            <h1 className="mt-4 max-w-[16ch] font-serif text-[34px] font-normal leading-[44px] tracking-[-0.01em] text-head min-[821px]:text-display min-[821px]:leading-[66px]">
-              Campus tools for RGUKT Ongole students
-            </h1>
-            <p className="mt-4 max-w-[34rem] text-[17px] leading-[27px] text-text-2 min-[821px]:text-lede min-[821px]:leading-[30px]">
-              Academics, attendance, semester registration, and campus updates in
-              one place.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 min-[821px]:flex-row min-[821px]:items-center">
-              <Button
-                size="hero"
-                className="w-full min-[821px]:w-auto"
-                onMouseEnter={prefetchTurnstile}
-                onFocus={prefetchTurnstile}
-                onClick={() => navigate("/student/signin")}
-              >
-                Get started
-              </Button>
-            </div>
-          </div>
-          <div className="h-[300px] overflow-hidden rounded-xl border border-border bg-tint min-[821px]:h-[480px]">
-            <CampusIllustration />
-          </div>
+        <section className="bg-navy-900 px-5 pb-40 pt-14 text-center min-[821px]:px-10 min-[821px]:pb-64 min-[821px]:pt-24">
+          <p className="text-body text-navy-300">
+            {UNIZ_CAMPUS_LABEL} campus platform
+          </p>
+          <h1 className="mx-auto mt-4 max-w-[24ch] text-balance font-serif text-[34px] font-normal leading-[44px] tracking-[-0.01em] text-white min-[821px]:text-display min-[821px]:leading-[66px]">
+            Campus tools for RGUKT Ongole students
+          </h1>
+          <p className="mx-auto mt-4 max-w-[34rem] text-[17px] leading-[27px] text-navy-300 min-[821px]:text-lede min-[821px]:leading-[30px]">
+            Academics, attendance, semester registration, and campus updates in
+            one place.
+          </p>
+          <Button
+            size="hero"
+            className="mt-8 w-full bg-white text-navy-900 hover:bg-navy-100 hover:text-navy-900 focus-visible:outline-white active:bg-navy-100 active:text-navy-900 min-[821px]:w-auto"
+            onMouseEnter={prefetchTurnstile}
+            onFocus={prefetchTurnstile}
+            onClick={() => navigate("/student/signin")}
+          >
+            Get started
+          </Button>
+          <StudentCount />
         </section>
 
-        <section className="mx-auto w-full max-w-[1232px] px-5 pb-16 min-[821px]:px-10">
+        <Reveal className="mx-auto -mt-28 w-full max-w-[1232px] px-5 min-[821px]:-mt-48 min-[821px]:px-10">
+          <div className="mx-auto aspect-[13/12] w-full max-w-[640px] overflow-hidden rounded-xl border border-border bg-tint shadow-[var(--shadow-lg)]">
+            <CampusIllustration />
+          </div>
+        </Reveal>
+
+        <section className="mx-auto w-full max-w-[1232px] px-5 py-16 min-[821px]:px-10 min-[821px]:py-24">
           <h2 className="font-serif text-[28px] font-normal leading-8 tracking-[-0.01em] text-head min-[821px]:text-[36px] min-[821px]:leading-[46px]">
             Services
           </h2>
@@ -81,24 +104,16 @@ const Home = () => {
             Sign in with your university ID or college email.
           </p>
           <div className="mt-8 grid grid-cols-1 gap-5 min-[821px]:grid-cols-3">
-            <Tile
-              icon={GraduationCap}
-              label="Results"
-              line="Semester results and subjects."
-              onClick={() => navigate("/student/gradehub")}
-            />
-            <Tile
-              icon={CalendarCheck}
-              label="Attendance"
-              line="Attendance for each subject."
-              onClick={() => navigate("/student/attendance")}
-            />
-            <Tile
-              icon={ClipboardCheck}
-              label="Registration"
-              line="Semester registration and deadlines."
-              onClick={() => navigate("/student/registration")}
-            />
+            {SERVICES.map((service, index) => (
+              <Reveal key={service.path} delay={index * 0.08} className="grid">
+                <Tile
+                  icon={service.icon}
+                  label={service.label}
+                  line={service.line}
+                  onClick={() => navigate(service.path)}
+                />
+              </Reveal>
+            ))}
           </div>
         </section>
       </main>

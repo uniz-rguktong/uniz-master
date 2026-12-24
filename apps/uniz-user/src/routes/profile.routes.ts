@@ -35,6 +35,7 @@ import {
 import {
   getAdminOnboardingStudents,
   getAdminOverviewSummary,
+  getPublicStudentCount,
   getStudentHomeSummary,
 } from "../controllers/overview-summary.controller";
 import {
@@ -342,6 +343,8 @@ router.put(
 );
 router.put("/student/status", authMiddleware, updateStudentPresence);
 router.post("/student/status", authMiddleware, updateStudentPresence); // Support legacy POST calls from portal
+
+router.get("/public/student-count", getPublicStudentCount);
 
 router.get("/admin/overview-summary", authMiddleware, getAdminOverviewSummary);
 router.get(
