@@ -6,6 +6,7 @@ import prisma from "../utils/prisma.util";
 import { invalidateStudentAcademicCaches } from "../utils/student-cache.util";
 import { ErrorCode } from "../shared/error-codes";
 import { sanitizeLog } from "@uniz/shared";
+import { canWriteAcademicRecords } from "../utils/academic-write-access";
 
 const GATEWAY_URL = (
   (process.env.DOCKER_ENV === "true"
@@ -2144,6 +2145,9 @@ export const getGradesTemplate = async (
 
 export const uploadGrades = async (req: any, res: Response) => {
   const user = req.user;
+  if (!user || !canWriteAcademicRecords(user.role as string)) {
+    return res.status(403).json({ success: false, message: "Unauthorized" });
+  }
   console.log(
     "[Academics] Upload Grades Request from %s",
     sanitizeLog(user.username),
@@ -2463,6 +2467,9 @@ export const getAttendanceTemplate = async (
 
 export const uploadAttendance = async (req: any, res: Response) => {
   const user = req.user;
+  if (!user || !canWriteAcademicRecords(user.role as string)) {
+    return res.status(403).json({ success: false, message: "Unauthorized" });
+  }
   if (!req.file)
     return res.status(400).json({ message: "Excel file required" });
 
