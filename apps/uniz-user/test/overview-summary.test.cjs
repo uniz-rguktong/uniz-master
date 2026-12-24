@@ -10,6 +10,7 @@ const {
   branchDistributionSql,
   grievanceSummarySql,
   authAccountsSql,
+  activeStudentCountSql,
   academicsOverviewSql,
   studentAttendanceSql,
   studentLatestSgpaSql,
@@ -72,6 +73,12 @@ test("overview SQL aggregates in the database", () => {
   assert.match(accounts, /FROM uniz_auth\."AuthCredential"/);
   assert.match(accounts, /GROUP BY role/);
   assert.match(accounts, /COUNT\(\*\) FILTER/);
+
+  const activeStudents = activeStudentCountSql("uniz_user");
+  assert.match(activeStudents, /FROM uniz_user\."StudentProfile"/);
+  assert.match(activeStudents, /"isSuspended" = false/);
+  assert.doesNotMatch(activeStudents, /mustChangePassword/);
+  assert.doesNotMatch(activeStudents, /"AuthCredential"/);
 
   const academics = academicsOverviewSql("uniz_academics");
   assert.match(academics.counts, /AVG\("grade"\)/);

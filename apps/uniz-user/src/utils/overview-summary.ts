@@ -88,14 +88,12 @@ export function authAccountsSql(schema: string): string {
   `;
 }
 
-/** Students who finished first-login setup and are not disabled. */
-export function registeredStudentCountSql(schema: string): string {
+/** Active (non-suspended) students in the campus cohort. */
+export function activeStudentCountSql(userSchema: string): string {
   return `
     SELECT COUNT(*)::int AS count
-    FROM ${schema}."AuthCredential"
-    WHERE role = 'student'
-      AND "isDisabled" = false
-      AND "mustChangePassword" = false
+    FROM ${userSchema}."StudentProfile"
+    WHERE "isSuspended" = false
   `;
 }
 
