@@ -14,9 +14,9 @@ import {
   branchDistributionSql,
   campusSnapshotSql,
   grievanceSummarySql,
+  activeStudentCountSql,
   num,
   numOrNull,
-  registeredStudentCountSql,
   registrationStatus,
   buildSemesterTrend,
   studentSemesterTrendSql,
@@ -73,11 +73,12 @@ async function queryRows<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   return prisma.$queryRawUnsafe<T[]>(sql, ...params);
 }
 
-const STUDENT_COUNT_CACHE_KEY = "public:student-count";
+const STUDENT_COUNT_CACHE_KEY = "public:student-count:v2";
 
 /**
  * GET /profile/public/student-count
- * Anonymous read for the public landing page. Returns one aggregate number.
+ * Anonymous read for the public landing page. Returns the active student
+ * cohort count as one aggregate number.
  */
 export const getPublicStudentCount = async (
   _req: Request,
@@ -87,7 +88,7 @@ export const getPublicStudentCount = async (
     let count = Number(await readCache(STUDENT_COUNT_CACHE_KEY));
     if (!count) {
       const rows = await queryRows<{ count: number }>(
-        registeredStudentCountSql(AUTH_SCHEMA),
+        activeStudentCountSql(USER_SCHEMA),
       );
       count = num(rows[0]?.count);
       await writeCache(STUDENT_COUNT_CACHE_KEY, String(count));
