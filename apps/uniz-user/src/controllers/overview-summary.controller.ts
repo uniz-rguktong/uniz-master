@@ -1,4 +1,4 @@
-import { Response } from "express";
+import { Request, Response } from "express";
 import { prisma } from "../utils/prisma";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import { ErrorCode } from "../shared/error-codes";
@@ -16,6 +16,7 @@ import {
   grievanceSummarySql,
   num,
   numOrNull,
+  registeredStudentCountSql,
   registrationStatus,
   buildSemesterTrend,
   studentSemesterTrendSql,
@@ -71,6 +72,34 @@ async function writeCache(key: string, value: string): Promise<void> {
 async function queryRows<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   return prisma.$queryRawUnsafe<T[]>(sql, ...params);
 }
+
+const STUDENT_COUNT_CACHE_KEY = "public:student-count";
+
+/**
+ * GET /profile/public/student-count
+ * Anonymous read for the public landing page. Returns one aggregate number.
+ */
+export const getPublicStudentCount = async (
+  _req: Request,
+  res: Response,
+) => {
+  try {
+    let count = Number(await readCache(STUDENT_COUNT_CACHE_KEY));
+    if (!count) {
+      const rows = await queryRows<{ count: number }>(
+        registeredStudentCountSql(AUTH_SCHEMA),
+      );
+      count = num(rows[0]?.count);
+      await writeCache(STUDENT_COUNT_CACHE_KEY, String(count));
+    }
+    return res.json({ success: true, count });
+  } catch (error) {
+    console.error("[public-student-count] failed:", error);
+    return res
+      .status(500)
+      .json({ success: false, message: "Failed to count students" });
+  }
+};
 
 /**
  * GET /profile/admin/overview-summary
