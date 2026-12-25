@@ -2,7 +2,7 @@
 
 Student, faculty, and admin SPA for [https://uniz.rguktong.in](https://uniz.rguktong.in).
 
-React + Vite + TypeScript + Tailwind. Production hosting is **Cloudflare Pages** at [https://uniz.rguktong.in](https://uniz.rguktong.in); the API stays on k3s (the k3s portal Deployment is parked). No Vercel preview URL is recorded. A later Vercel host would be a preview only; see [docs/ops/VERCEL.md](../../docs/ops/VERCEL.md).
+React + Vite + TypeScript + Tailwind. Production hosting is **Cloudflare Pages** at [https://uniz.rguktong.in](https://uniz.rguktong.in); the API stays on k3s (the k3s portal Deployment is parked). A Vercel preview of this portal is at [https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app). That host is a preview only. See [docs/ops/VERCEL.md](../../docs/ops/VERCEL.md).
 
 ## Brand & home
 

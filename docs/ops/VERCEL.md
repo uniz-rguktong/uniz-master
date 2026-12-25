@@ -9,13 +9,14 @@ UniZ is not a single Vercel application. Production today is Cloudflare Pages fo
 | Production portal | [https://uniz.rguktong.in](https://uniz.rguktong.in) |
 | Production API | [https://api-uniz.rguktong.in](https://api-uniz.rguktong.in) |
 | Production college site | [https://rguktong.in](https://rguktong.in) |
-| Vercel preview | None recorded. This repository does not create a Vercel deployment. |
+| Vercel preview | [https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app) |
+| Vercel preview branch alias | [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app) |
 
-Production is [https://uniz.rguktong.in](https://uniz.rguktong.in): Cloudflare Pages for the portal, k3s for the API. Do not invent a Vercel production URL. Do not move DNS.
+Production is [https://uniz.rguktong.in](https://uniz.rguktong.in): Cloudflare Pages for the portal, k3s for the API. The Vercel URLs above are a preview of `apps/uniz-portal` from branch `cursor/uniz-vercel-audit-7aed`. They are not production. DNS was not moved.
 
-If a Vercel preview of the portal is created later, record that preview URL in this table and in the README live-URL table, and label it as a preview. Keep [https://uniz.rguktong.in](https://uniz.rguktong.in) as the live production URL.
+A public fetch of the preview returns the portal HTML (`uniZ — RGUKT Ongole campus portal`). `/developers` and `/student/signin` also load. The preview serves static pages only.
 
-The portal (`apps/uniz-portal`) can be built as a static Vite SPA and hosted on Vercel **if** it is pointed at the existing API. That would be a preview host only. It does not move the rest of the platform.
+The portal (`apps/uniz-portal`) can be built as a static Vite SPA and hosted on Vercel. The recorded Vercel host is a preview only. It does not move the rest of the platform.
 
 Do not import this monorepo into Vercel and expect the services, Postgres, or Redis to run there.
 
@@ -67,26 +68,28 @@ Set these on the Vercel project. They are public in the browser bundle. Never pu
 | `VITE_ANALYTICS_API_KEY` | No | Optional analytics key |
 | `VITE_ANALYTICS_KEY` | No | Alias accepted by the portal |
 
-A Vercel preview is not production. Do not point a preview at `https://api-uniz.rguktong.in/api/v1` unless that is an explicit, separately approved cutover. Production remains [https://uniz.rguktong.in](https://uniz.rguktong.in).
+This preview build set `VITE_API_URL` to `https://api-uniz.rguktong.in` because a Vercel build fails without an absolute `https://` value. That host is not the portal API base. Cloudflare Pages production uses `https://api-uniz.rguktong.in/api/v1`. `GET https://api-uniz.rguktong.in/system/health` returns 404; `GET https://api-uniz.rguktong.in/api/v1/system/health` returns healthy. A later preview that needs working API calls should rebuild with the `/api/v1` suffix. Production remains [https://uniz.rguktong.in](https://uniz.rguktong.in).
 
 Local names: [apps/uniz-portal/.env.example](../../apps/uniz-portal/.env.example). Pages deploy vars: [CLOUDFLARE_FREE.md](CLOUDFLARE_FREE.md).
 
 ## Blockers for a working Vercel preview
 
-A static preview can serve the public pages. Sign-in against the current production API will fail until operators change host allowlists. None of these are fixed by `vercel.json` alone.
+The preview serves the public portal pages. Sign-in against the current production API fails until operators change host allowlists and the preview is rebuilt with the `/api/v1` API base. None of these are fixed by `vercel.json` alone.
 
-1. **CORS.** Gateway `CLIENT_URL` is an exact origin list. Production currently allows `https://uniz.rguktong.in` and `https://www.uniz.rguktong.in`. A request from `https://example.vercel.app` gets HTTP 204 on preflight and no `Access-Control-Allow-Origin`. If a preview is created, add that exact preview origin to `CLIENT_URL` and restart gateway-api. Preview URLs change per deploy; this repo does not treat `*.vercel.app` as a wildcard allowlist.
+1. **CORS.** Gateway `CLIENT_URL` is an exact origin list. Production currently allows `https://uniz.rguktong.in` and `https://www.uniz.rguktong.in`. A preflight from `https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app` gets HTTP 204 and no `Access-Control-Allow-Origin`. The same preflight from `https://uniz.rguktong.in` returns `Access-Control-Allow-Origin: https://uniz.rguktong.in`. Add the exact preview origin to `CLIENT_URL` and restart gateway-api. Preview URLs change per deploy; this repo does not treat `*.vercel.app` as a wildcard allowlist.
 2. **Turnstile.** Production site keys are bound to hostnames. Add the Vercel host, or sign-in stays on the security check.
 3. **Passkeys.** Production RP ID is `uniz.rguktong.in`. Passkeys registered on the campus host will not work on a `vercel.app` host. Password sign-in remains the fallback after CORS is fixed.
 4. **CMS origin guard.** Public CMS reads allow a fixed origin list (including an old `uniz-rgukt.vercel.app` host). A new Vercel origin needs either that list updated or `VITE_CMS_PUBLIC_API_KEY` set.
-5. **Custom domain.** Moving `uniz.rguktong.in` off Cloudflare Pages is a DNS cutover. Do not do that as part of a preview.
+5. **API base path.** This preview baked `VITE_API_URL=https://api-uniz.rguktong.in`. The portal client uses that string as the API base, so calls miss `/api/v1`.
+6. **Custom domain.** Moving `uniz.rguktong.in` off Cloudflare Pages is a DNS cutover. Do not do that as part of a preview.
 
-Until those items are done, keep production on Cloudflare Pages at [https://uniz.rguktong.in](https://uniz.rguktong.in). Use Vercel only as an optional static preview after the allowlists include the preview origin. Do not move DNS.
+Until those items are done, keep production on Cloudflare Pages at [https://uniz.rguktong.in](https://uniz.rguktong.in). The Vercel host is a static preview only. Do not move DNS. Postgres stays on the k3s VPS. This preview does not use Neon.
 
 ## Project settings
 
 | Setting | Value |
 |---|---|
+| Vercel project | `pomelo-uniz-portal` |
 | Framework Preset | Vite |
 | Root Directory | `apps/uniz-portal` |
 | Include files outside Root Directory | Enabled |
