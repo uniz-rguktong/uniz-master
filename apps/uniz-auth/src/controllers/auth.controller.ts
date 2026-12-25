@@ -1101,7 +1101,7 @@ export const getUserStatus = async (req: Request, res: Response) => {
     });
   }
 
-  const { id } = req.params;
+  const id = String(req.params.id || "").trim();
   try {
     const user = await prisma.authCredential.findUnique({
       where: { id },

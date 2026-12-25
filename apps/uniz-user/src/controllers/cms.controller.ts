@@ -153,7 +153,7 @@ export const updateBanner = async (
 ) => {
   if (!hasCmsAccess(req.user))
     return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN });
-  const { id } = req.params;
+  const id = String(req.params.id || "").trim();
   try {
     const banner = await prisma.banner.update({
       where: { id },
@@ -171,7 +171,7 @@ export const deleteBanner = async (
 ) => {
   if (!hasCmsAccess(req.user))
     return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN });
-  const { id } = req.params;
+  const id = String(req.params.id || "").trim();
   try {
     await prisma.banner.delete({ where: { id } });
     return res.json({ success: true });
@@ -205,7 +205,7 @@ export const updateUpdate = async (
 ) => {
   if (!hasCmsAccess(req.user))
     return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN });
-  const { id } = req.params;
+  const id = String(req.params.id || "").trim();
   try {
     const update = await prisma.publicNotification.update({
       where: { id },
@@ -223,7 +223,7 @@ export const deleteUpdate = async (
 ) => {
   if (!hasCmsAccess(req.user))
     return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN });
-  const { id } = req.params;
+  const id = String(req.params.id || "").trim();
   try {
     await prisma.publicNotification.delete({ where: { id } });
     return res.json({ success: true });
@@ -263,7 +263,8 @@ export const toggleVisibility = async (
 ) => {
   if (!hasCmsAccess(req.user))
     return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN });
-  const { type, id } = req.params;
+  const type = String(req.params.type || "").trim();
+  const id = String(req.params.id || "").trim();
   const { isVisible } = req.body;
 
   try {
