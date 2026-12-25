@@ -1,8 +1,8 @@
 # UniZ Portal
 
-Student, faculty, and admin SPA for [uniz.rguktong.in](https://uniz.rguktong.in).
+Student, faculty, and admin SPA for [https://uniz.rguktong.in](https://uniz.rguktong.in).
 
-React + Vite + TypeScript + Tailwind. Deploys on **Cloudflare Pages** (K8s portal Deployment is parked).
+React + Vite + TypeScript + Tailwind. Production hosting is **Cloudflare Pages** at [https://uniz.rguktong.in](https://uniz.rguktong.in); the API stays on k3s (the k3s portal Deployment is parked). A Vercel preview of this portal is at [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app). That host is a preview only. See [docs/ops/VERCEL.md](../../docs/ops/VERCEL.md).
 
 ## Brand & home
 

@@ -3,74 +3,58 @@ import { SEO } from "../components/SEO";
 import { Button } from "@/components/Button";
 import { PublicFooter, PublicHeader } from "@/components/public/PublicFrame";
 
+type PageCopy = { title: string; subtitle: string };
+
+const PAGE_COPY: Record<string, PageCopy> = {
+  "/student-project-management": {
+    title: "Campus records in one portal",
+    subtitle:
+      "uniZ is the RGUKT Ongole portal for results, attendance, and semester registration.",
+  },
+  "/college-team-collaboration": {
+    title: "Faculty and campus offices",
+    subtitle:
+      "Faculty record attendance and grades. Campus offices manage registration, notices, and student records.",
+  },
+  "/academic-task-tracker": {
+    title: "Attendance, results, and registration",
+    subtitle:
+      "Students sign in to view attendance, semester results, and registration windows.",
+  },
+  "/blog": {
+    title: "About the campus portal",
+    subtitle:
+      "uniZ is the exam-cell, attendance, and campus admin platform for RGUKT Ongole.",
+  },
+  "/blog/best-tools-for-student-collaboration-in-india": {
+    title: "Student sign-in",
+    subtitle: "Sign in with your university ID or college email.",
+  },
+  "/blog/how-to-manage-college-team-projects-online": {
+    title: "Semester registration",
+    subtitle: "Register for subjects when the registration window is open.",
+  },
+  "/blog/notion-alternative-for-engineering-students": {
+    title: "What uniZ is for",
+    subtitle:
+      "uniZ holds campus academic records for RGUKT Ongole.",
+  },
+  "/blog/academic-productivity-system-guide": {
+    title: "Using the portal",
+    subtitle:
+      "After sign-in, open Results, Attendance, or Registration from the student portal.",
+  },
+};
+
+const DEFAULT_COPY: PageCopy = {
+  title: "RGUKT Ongole campus portal",
+  subtitle:
+    "Sign in to uniZ for academics, attendance, semester registration, and campus updates.",
+};
+
 export default function SEOLanding() {
   const { pathname } = useLocation();
-
-  const titleMap: Record<
-    string,
-    { title: string; subtitle: string; keywords: string[] }
-  > = {
-    "/student-project-management": {
-      title: "Student Project Management Platform",
-      subtitle:
-        "Organize your academic projects with ease. Build specific roadmaps and manage your college team projects online quickly.",
-      keywords: [
-        "student project manager",
-        "academic project management software",
-        "college team collaboration",
-      ],
-    },
-    "/college-team-collaboration": {
-      title: "College Team Collaboration Tool",
-      subtitle:
-        "The best academic productivity system guide integrated natively for engineering students. Avoid friction.",
-      keywords: [
-        "college collaboration tool",
-        "engineering students workspace",
-        "group project tracker",
-      ],
-    },
-    "/academic-task-tracker": {
-      title: "Academic Task Tracker for Colleges",
-      subtitle:
-        "Track assignments, grades, and projects simultaneously with the native real-time academic tracker.",
-      keywords: [
-        "academic task tracker",
-        "manage college projects online",
-        "student assignment tracker",
-      ],
-    },
-    "/blog": {
-      title: "uniZ Academic Blog",
-      subtitle: "Discover insights about academic productivity and tools.",
-      keywords: [
-        "student productivity blog",
-        "university collaboration insights",
-      ],
-    },
-  };
-
-  const defaultVal = {
-    title: "Academic Productivity System Guide",
-    subtitle: "Notion alternative for engineering students in India.",
-    keywords: [
-      "best tools for student collaboration in india",
-      "notion alternative",
-    ],
-  };
-
-  let pageData = titleMap[pathname];
-
-  if (pathname.includes("/blog/")) {
-    const slug = pathname.replace("/blog/", "").replace(/-/g, " ");
-    pageData = {
-      title: slug.replace(/\b\w/g, (c) => c.toUpperCase()),
-      subtitle: "Comprehensive guide to mastering " + slug,
-      keywords: [slug, "academic productivity", "student collaboration"],
-    };
-  }
-
-  pageData = pageData || defaultVal;
+  const pageData = PAGE_COPY[pathname] || DEFAULT_COPY;
 
   return (
     <div className="min-h-screen bg-bg text-text">
@@ -92,38 +76,37 @@ export default function SEOLanding() {
         <div className="mt-12 space-y-8 text-[16px] leading-[26px]">
           <section>
             <h2 className="font-serif text-[24px] font-normal leading-8 tracking-[-0.01em] text-head">
-              Overview of the platform
+              Overview
             </h2>
             <p className="mt-3 text-text">
-              uniZ is the campus portal for RGUKT Ongole. Use it to manage college
-              projects online, track academics, and collaborate with classmates. It
-              works as a notion alternative for engineering students when you need
-              shared project space on campus systems.
+              uniZ is the campus portal for RGUKT Ongole. Students use it for
+              results, attendance, and semester registration. Faculty and staff
+              use the same portal for the records they are allowed to manage.
             </p>
           </section>
 
           <section>
             <h2 className="font-serif text-[24px] font-normal leading-8 tracking-[-0.01em] text-head">
-              Comparison with alternatives
+              What you can do
             </h2>
             <table className="mt-4 w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-border-strong text-small font-semibold text-text-2">
-                  <th className="py-3 pr-4 font-semibold">Feature</th>
-                  <th className="py-3 pr-4 font-semibold">Traditional tools</th>
-                  <th className="py-3 font-semibold">uniZ</th>
+                  <th className="py-3 pr-4 font-semibold">Area</th>
+                  <th className="py-3 pr-4 font-semibold">Who uses it</th>
+                  <th className="py-3 font-semibold">On uniZ</th>
                 </tr>
               </thead>
               <tbody className="text-dense">
                 <tr className="border-b border-border">
-                  <td className="py-4 pr-4">Academic task tracker integration</td>
-                  <td className="py-4 pr-4 text-text-2">Manual / disconnected</td>
-                  <td className="py-4">Native real-time</td>
+                  <td className="py-4 pr-4">Results and attendance</td>
+                  <td className="py-4 pr-4 text-text-2">Students and faculty</td>
+                  <td className="py-4">View or record by subject</td>
                 </tr>
                 <tr className="border-b border-border">
-                  <td className="py-4 pr-4">College team collaboration</td>
-                  <td className="py-4 pr-4 text-text-2">Third party chat</td>
-                  <td className="py-4">Unified campus hub</td>
+                  <td className="py-4 pr-4">Semester registration</td>
+                  <td className="py-4 pr-4 text-text-2">Students and the exam cell</td>
+                  <td className="py-4">Open during the registration window</td>
                 </tr>
               </tbody>
             </table>
@@ -131,39 +114,33 @@ export default function SEOLanding() {
 
           <section>
             <h2 className="font-serif text-[24px] font-normal leading-8 tracking-[-0.01em] text-head">
-              Internal linking and context
+              Related pages
             </h2>
             <p className="mt-3 text-text">
-              You can always navigate to our{" "}
-              <Link to="/student-project-management" className="text-link underline-offset-[1px] hover:underline">
-                student collaboration platform
-              </Link>{" "}
-              page to learn more about how we facilitate large-scale academic
-              ecosystems. Likewise, checking our comprehensive{" "}
-              <Link to="/academic-task-tracker" className="text-link underline-offset-[1px] hover:underline">
-                academic productivity tool
-              </Link>{" "}
-              documentation helps ease the onboarding phase.
+              Start at the{" "}
+              <Link to="/" className="text-link underline-offset-[1px] hover:underline">
+                portal home
+              </Link>
+              , or read the{" "}
+              <Link to="/privacy" className="text-link underline-offset-[1px] hover:underline">
+                privacy policy
+              </Link>
+              .
             </p>
             <ul className="mt-6 space-y-3 text-dense">
               <li>
-                <Link to="/college-team-collaboration" className="text-link underline-offset-[1px] hover:underline">
-                  Team collaboration for colleges
+                <Link to="/student/signin" className="text-link underline-offset-[1px] hover:underline">
+                  Student sign in
                 </Link>
               </li>
               <li>
-                <Link to="/blog/best-tools-for-student-collaboration-in-india" className="text-link underline-offset-[1px] hover:underline">
-                  Best collaboration tools
+                <Link to="/admin/signin" className="text-link underline-offset-[1px] hover:underline">
+                  Faculty and admin sign in
                 </Link>
               </li>
               <li>
-                <Link to="/blog/notion-alternative-for-engineering-students" className="text-link underline-offset-[1px] hover:underline">
-                  Notion alternatives
-                </Link>
-              </li>
-              <li>
-                <Link to="/blog/academic-productivity-system-guide" className="text-link underline-offset-[1px] hover:underline">
-                  Productivity system guide
+                <Link to="/developers" className="text-link underline-offset-[1px] hover:underline">
+                  Developers
                 </Link>
               </li>
             </ul>

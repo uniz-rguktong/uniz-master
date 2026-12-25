@@ -45,6 +45,7 @@ Use the local VitePress search (**Ctrl/Cmd + K**) with the keywords below. Every
 |------|----------|--------|
 | Ship backend to VPS | GHCR, kubectl, deploy.yml | [VPS deploy](/ops/deploy) |
 | Ship portal/landing | Pages, wrangler, DNS cutover | [Cloudflare Pages](/ops/cloudflare-pages) |
+| Vercel portal preview | static SPA, VITE_API_URL, CORS | Repo note `docs/ops/VERCEL.md` |
 | Toggle outpass / maintenance | feature flags, ENABLE_OUTPASS | [Feature flags](/ops/feature-flags) |
 | Incidents & smoke | smoke, backup, scale | [Runbooks](/ops/runbooks) |
 | Add a new API route | gateway serviceMap, Express route | [Add API route](/howto/add-api-route) |

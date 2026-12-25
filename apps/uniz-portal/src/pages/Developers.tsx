@@ -5,7 +5,7 @@ import { portalPrimaryButtonClass } from "@/lib/portal-ui";
 import { cn } from "@/lib/utils";
 import { hasPortalSession } from "@/utils/portalSession";
 
-const REPO_URL = "https://github.com/uniz-rguktong/uniz-master";
+const REPO_URL = "https://github.com/unizhq/pomelo";
 
 function DevelopersBody() {
   return (
@@ -13,10 +13,10 @@ function DevelopersBody() {
       <MeetTheDevelopersSection subtitle="Engineering, design, and security — built by students, for campus." />
       <section className="mt-10 border-t border-border pt-8">
         <h2 className="font-serif text-[24px] font-normal leading-8 tracking-[-0.01em] text-head min-[821px]:text-[28px] min-[821px]:leading-9">
-          Wanna make it here?
+          Contribute to uniZ
         </h2>
         <p className="mt-3 max-w-[46ch] text-[16px] leading-[26px] text-text-2">
-          Contribute to the uniZ ecosystem.
+          The platform source is public. Open a pull request on GitHub.
         </p>
         <a
           href={REPO_URL}

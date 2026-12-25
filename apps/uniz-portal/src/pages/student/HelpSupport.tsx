@@ -34,7 +34,7 @@ const faqs = [
   {
     question: "Is the student portal available as an app?",
     answer:
-      "Yes! You can install uniZ as a PWA by clicking 'Install App' in your browser menu on Android or 'Add to Home Screen' on iOS.",
+      "You can install uniZ as an app. On Android, use Install app in the browser menu. On iOS, use Add to Home Screen.",
   },
 ];
 

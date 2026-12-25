@@ -37,37 +37,49 @@ add(
 );
 add(
   "/student-project-management",
-  "Student Project Management Platform | uniZ",
-  "Organize your academic projects with ease. Build specific roadmaps and manage your college team projects online quickly.",
+  "Campus records in one portal | uniZ",
+  "uniZ is the RGUKT Ongole portal for results, attendance, and semester registration.",
 );
 add(
   "/college-team-collaboration",
-  "College Team Collaboration Tool | uniZ",
-  "The best academic productivity system guide integrated natively for engineering students. Avoid friction.",
+  "Faculty and campus offices | uniZ",
+  "Faculty record attendance and grades. Campus offices manage registration, notices, and student records.",
 );
 add(
   "/academic-task-tracker",
-  "Academic Task Tracker for Colleges | uniZ",
-  "Track assignments, grades, and projects simultaneously with the native real-time academic tracker.",
+  "Attendance, results, and registration | uniZ",
+  "Students sign in to view attendance, semester results, and registration windows.",
 );
 add(
   "/blog",
-  "uniZ Academic Blog | uniZ",
-  "Discover insights about academic productivity and tools.",
+  "About the campus portal | uniZ",
+  "uniZ is the exam-cell, attendance, and campus admin platform for RGUKT Ongole.",
 );
 
-const BLOG_SLUGS = [
-  "best-tools-for-student-collaboration-in-india",
-  "how-to-manage-college-team-projects-online",
-  "notion-alternative-for-engineering-students",
-  "academic-productivity-system-guide",
-];
-
-for (const slug of BLOG_SLUGS) {
-  const words = slug.replace(/-/g, " ");
-  const titled = words.replace(/\b\w/g, (letter) => letter.toUpperCase());
-  add(`/blog/${slug}`, `${titled} | uniZ`, `Comprehensive guide to mastering ${words}`, "article");
-}
+add(
+  "/blog/best-tools-for-student-collaboration-in-india",
+  "Student sign-in | uniZ",
+  "Sign in with your university ID or college email.",
+  "article",
+);
+add(
+  "/blog/how-to-manage-college-team-projects-online",
+  "Semester registration | uniZ",
+  "Register for subjects when the registration window is open.",
+  "article",
+);
+add(
+  "/blog/notion-alternative-for-engineering-students",
+  "What uniZ is for | uniZ",
+  "uniZ holds campus academic records for RGUKT Ongole.",
+  "article",
+);
+add(
+  "/blog/academic-productivity-system-guide",
+  "Using the portal | uniZ",
+  "After sign-in, open Results, Attendance, or Registration from the student portal.",
+  "article",
+);
 
 const SIGN_IN = ["Sign in — uniZ", "Sign in to the RGUKT Ongole campus portal."];
 add("/student/signin", SIGN_IN[0], SIGN_IN[1]);

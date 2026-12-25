@@ -1,6 +1,6 @@
 # UniZ | University Intelligence Engine
 
-[![VPS Automated Deployment](https://github.com/uniz-rguktong/uniz-master/actions/workflows/deploy.yml/badge.svg)](https://github.com/uniz-rguktong/uniz-master/actions/workflows/deploy.yml)
+[![VPS Automated Deployment](https://github.com/unizhq/pomelo/actions/workflows/deploy.yml/badge.svg)](https://github.com/unizhq/pomelo/actions/workflows/deploy.yml)
 
 **New here?** [Handover](docs/HANDOVER.md) · **Live docs:** [api-uniz.rguktong.in/docs](https://api-uniz.rguktong.in/docs) · **Action flows:** [docs/system/action-flows](https://api-uniz.rguktong.in/docs/system/action-flows) · **UI guide (trainers):** [docs/guides/UniZ-UI-Guidance.docx](docs/guides/UniZ-UI-Guidance.docx) · **Ops:** [docs/ops/INDEX.md](docs/ops/INDEX.md) · **Secrets:** [docs/ops/SECRETS.md](docs/ops/SECRETS.md)
 
@@ -10,7 +10,15 @@
 
 ### What you are looking at
 
-UniZ is the exam-cell, attendance, and campus admin platform for RGUKT Ongole. The public college website is [rguktong.in](https://rguktong.in); UniZ itself lives at [uniz.rguktong.in](https://uniz.rguktong.in). Outpass is parked.
+UniZ is the exam-cell, attendance, and campus admin platform for RGUKT Ongole. The public college website is [rguktong.in](https://rguktong.in); UniZ itself lives at [https://uniz.rguktong.in](https://uniz.rguktong.in). Outpass is parked.
+
+## Live URLs
+
+| Surface | URL | Host |
+|---|---|---|
+| Production portal | [https://uniz.rguktong.in](https://uniz.rguktong.in) | Cloudflare Pages. The API stays on k3s at [https://api-uniz.rguktong.in](https://api-uniz.rguktong.in). |
+| Production college site | [https://rguktong.in](https://rguktong.in) | Cloudflare Pages. Landing API stays on the VPS. |
+| Vercel preview | [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app) | Preview only. Unique deployment hosts change on each push. Not production. DNS was not moved. |
 
 UniZ runs on a **single VPS + Cloudflare free**:
 
@@ -20,7 +28,7 @@ UniZ runs on a **single VPS + Cloudflare free**:
 | **VPS (k3s)** | APIs, VitePress docs, landing-api, Postgres, Redis, uploads, observability |
 | **Off-box** | AWS SES for mail only |
 
-There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. Org repos: **`uniz-master`** (platform monorepo), **`uniz-app`** (future native Android application development), and **`.github`** (org profile).
+There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. The platform monorepo is [`unizhq/pomelo`](https://github.com/unizhq/pomelo). Production is Cloudflare Pages plus the k3s API, not a Vercel deployment. APIs, Postgres, and Redis stay on the VPS. A Vercel preview of the portal is recorded above and in [docs/ops/VERCEL.md](docs/ops/VERCEL.md). Public pages load. Sign-in from that preview still fails: the gateway CORS allowlist does not include the preview origin, this preview build has no Turnstile site key, production Turnstile keys are hostname-bound, and passkeys are bound to `uniz.rguktong.in`. The preview also baked `VITE_API_URL` without the `/api/v1` suffix.
 
 ### Request path
 
@@ -103,8 +111,8 @@ You do **not** need production passwords or VPS access.
 ### A — Full stack in Docker (fastest demo)
 
 ```bash
-git clone https://github.com/uniz-rguktong/uniz-master.git
-cd uniz-master
+git clone https://github.com/unizhq/pomelo.git
+cd pomelo
 cp .env.example .env
 make up && make seed
 ```
