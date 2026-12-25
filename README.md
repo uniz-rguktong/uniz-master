@@ -18,7 +18,7 @@ UniZ is the exam-cell, attendance, and campus admin platform for RGUKT Ongole. T
 |---|---|---|
 | Production portal | [https://uniz.rguktong.in](https://uniz.rguktong.in) | Cloudflare Pages. The API stays on k3s at [https://api-uniz.rguktong.in](https://api-uniz.rguktong.in). |
 | Production college site | [https://rguktong.in](https://rguktong.in) | Cloudflare Pages. Landing API stays on the VPS. |
-| Vercel preview | [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app) | Preview only. Latest verified deployment: [https://pomelo-uniz-portal-3ws8dp4a5-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-3ws8dp4a5-sreecharan-desus-projects.vercel.app). Unique deployment hosts change on each push. Not production. DNS was not moved. |
+| Vercel preview | [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app) | Preview only. Unique deployment hosts change on each push. Not production. DNS was not moved. |
 
 UniZ runs on a **single VPS + Cloudflare free**:
 
@@ -28,7 +28,7 @@ UniZ runs on a **single VPS + Cloudflare free**:
 | **VPS (k3s)** | APIs, VitePress docs, landing-api, Postgres, Redis, uploads, observability |
 | **Off-box** | AWS SES for mail only |
 
-There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. The platform monorepo is [`unizhq/pomelo`](https://github.com/unizhq/pomelo). Production is Cloudflare Pages plus the k3s API, not a Vercel deployment. APIs, Postgres, and Redis stay on the VPS. A Vercel preview of the portal is recorded above and in [docs/ops/VERCEL.md](docs/ops/VERCEL.md). Sign-in from that preview still fails until CORS, Turnstile, and passkey allowlists include the preview host.
+There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. The platform monorepo is [`unizhq/pomelo`](https://github.com/unizhq/pomelo). Production is Cloudflare Pages plus the k3s API, not a Vercel deployment. APIs, Postgres, and Redis stay on the VPS. A Vercel preview of the portal is recorded above and in [docs/ops/VERCEL.md](docs/ops/VERCEL.md). Public pages load. Sign-in from that preview still fails: the gateway CORS allowlist does not include the preview origin, this preview build has no Turnstile site key, production Turnstile keys are hostname-bound, and passkeys are bound to `uniz.rguktong.in`. The preview also baked `VITE_API_URL` without the `/api/v1` suffix.
 
 ### Request path
 
