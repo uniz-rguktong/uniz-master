@@ -113,6 +113,7 @@
     "cross-spawn": "^7.1.2",
     "unzipper": "^0.12.4",
     "effect": "^3.22.1",
-    "deepmerge-ts": "^8.0.0"
+    "deepmerge-ts": "^8.0.0",
+    "@types/express-serve-static-core": "5.1.0"
   }
 }
