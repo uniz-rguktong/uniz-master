@@ -58,7 +58,9 @@ const hasSesCredentials =
   accessKeyId !== "placeholder" &&
   secretAccessKey !== "placeholder";
 
-if (isProduction && !hasSesCredentials) {
+const isLocalCompose = process.env.UNIZ_LOCAL_COMPOSE === "true";
+
+if (isProduction && !hasSesCredentials && !isLocalCompose) {
   throw new Error(
     "[MAIL-SES] AWS credentials missing: AWS SES is required in production",
   );

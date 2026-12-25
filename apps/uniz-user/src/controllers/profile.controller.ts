@@ -7,6 +7,7 @@ import axios from "axios";
 import { redis } from "../utils/redis.util";
 import { randomUUID } from "crypto";
 import { resolveHodBranch } from "../utils/hod.util";
+import { hodProfileViewDenied } from "../utils/hod-profile-access";
 import {
   resolveStudentBranch,
   sanitizeLog,
@@ -293,9 +294,22 @@ export const getStudentProfile = async (
     const cacheKey = profileCacheKey(targetUsername);
     const cached = await redis.get(cacheKey);
     if (cached) {
+      const student = JSON.parse(cached);
+      const hodAccess = hodProfileViewDenied({
+        user,
+        paramsUsername: req.params.username,
+        isSelf,
+        studentBranch: student?.branch,
+      });
+      if (hodAccess.denied) {
+        return res.status(403).json({
+          code: ErrorCode.AUTH_FORBIDDEN,
+          message: `HODs can only view students in their department (${hodAccess.hodBranch})`,
+        });
+      }
       return res.json({
         success: true,
-        student: JSON.parse(cached),
+        student,
         source: "cache",
       });
     }
@@ -316,17 +330,17 @@ export const getStudentProfile = async (
       });
     }
 
-    if (user.role === UserRole.HOD && req.params.username && !isSelf) {
-      const hodBranch = resolveHodBranch(user);
-      const studentBranch = String(profile.branch || "")
-        .trim()
-        .toUpperCase();
-      if (hodBranch && studentBranch !== hodBranch) {
-        return res.status(403).json({
-          code: ErrorCode.AUTH_FORBIDDEN,
-          message: `HODs can only view students in their department (${hodBranch})`,
-        });
-      }
+    const hodAccess = hodProfileViewDenied({
+      user,
+      paramsUsername: req.params.username,
+      isSelf,
+      studentBranch: profile.branch,
+    });
+    if (hodAccess.denied) {
+      return res.status(403).json({
+        code: ErrorCode.AUTH_FORBIDDEN,
+        message: `HODs can only view students in their department (${hodAccess.hodBranch})`,
+      });
     }
 
     const mapped: any = mapStudentProfile(profile);

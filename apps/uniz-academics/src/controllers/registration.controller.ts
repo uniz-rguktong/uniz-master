@@ -2490,11 +2490,21 @@ export const getCurrentSubjects = async (
 
 /**
  * @desc Export academic data to Excel
+ * @access Dean, Webadmin, HOD, Director, COE
  */
 export const exportAcademicData = async (
   req: AuthenticatedRequest,
   res: Response,
 ) => {
+  const user = req.user;
+  if (!user) return res.status(401).json({ error: "Unauthorized" });
+
+  const role = accessRole(user);
+  // Students use /academics/student/current for their own subjects.
+  if (!canListRegistrations(role)) {
+    return res.status(403).json({ error: "Not authorized" });
+  }
+
   const { type, branch, semesterId, batch } = req.query;
 
   try {

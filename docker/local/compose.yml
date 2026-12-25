@@ -12,6 +12,9 @@ x-service-build: &service-build
 x-common-env: &common-env
   NODE_ENV: production
   DOCKER_ENV: "true"
+  # Local Compose only. Mail/notifications keep production SES and VAPID
+  # startup checks unless this flag is set.
+  UNIZ_LOCAL_COMPOSE: "true"
   # Enables prisma db push on start — local Compose only (never set on VPS/K8s)
   UNIZ_AUTO_DB_PUSH: "true"
   JWT_SECURITY_KEY: ${JWT_SECURITY_KEY:-local-dev-key-123456}
