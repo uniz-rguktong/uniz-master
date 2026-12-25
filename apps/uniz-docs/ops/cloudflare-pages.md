@@ -37,7 +37,7 @@ flowchart LR
 
 ## Build-time wiring
 
-Portal must call the **absolute** API URL on Pages (no same-origin `/api`). See `apps/uniz-portal/src/api/endpoints.ts`.
+Portal must call the **absolute** API URL on Pages (no same-origin `/api`). See `apps/uniz-portal/src/api/endpoints.ts`. A Vercel static host has the same requirement; see `docs/ops/VERCEL.md`.
 
 SPA fallbacks: `apps/uniz-portal/public/_redirects`, `apps/uniz-landing/public/_redirects`.
 

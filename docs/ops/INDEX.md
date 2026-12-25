@@ -6,6 +6,7 @@ Single-VPS + Cloudflare Pages (free) production.
 |---|---|
 | Deploy | [agent deploy-vps](../internal/agent-workflows/cursor-agents/deploy-vps.md) · `gh workflow run "VPS Automated Deployment"` |
 | Frontend deploy | [CLOUDFLARE_FREE.md](CLOUDFLARE_FREE.md) · `gh workflow run "Deploy Frontends to Cloudflare Pages"` |
+| Vercel (portal static host only) | [VERCEL.md](VERCEL.md) |
 | Rollback | [ROLLBACK.md](ROLLBACK.md) |
 | Smoke | `bash scripts/ops/post-deploy-smoke.sh` |
 | HPA drill | [HPA_DRILL.md](HPA_DRILL.md) |
