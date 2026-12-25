@@ -20,7 +20,7 @@
     "seed": "ts-node prisma/seed.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3",
+    "@prisma/client": "^6.19.2",
     "@simplewebauthn/server": "^13.3.3",
     "@types/nodemailer": "^6.4.15",
     "@uniz/shared": "*",

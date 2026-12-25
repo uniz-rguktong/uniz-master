@@ -21,12 +21,13 @@
     "seed": "ts-node prisma/seed.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3",
+    "@prisma/client": "^6.19.2",
     "@types/multer": "^2.3.0",
     "@uniz/shared": "*",
     "axios": "^1.20.0",
     "cloudinary": "^2.11.0",
     "compression": "^1.8.2",
+    "sharp": "^0.35.5",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "exceljs": "^4.1.1",
@@ -38,7 +39,6 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.5.0",
     "redis": "^6.4.0",
-    "sharp": "^0.35.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
