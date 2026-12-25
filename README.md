@@ -18,7 +18,7 @@ UniZ is the exam-cell, attendance, and campus admin platform for RGUKT Ongole. T
 |---|---|---|
 | Production portal | [https://uniz.rguktong.in](https://uniz.rguktong.in) | Cloudflare Pages. The API stays on k3s at [https://api-uniz.rguktong.in](https://api-uniz.rguktong.in). |
 | Production college site | [https://rguktong.in](https://rguktong.in) | Cloudflare Pages. Landing API stays on the VPS. |
-| Vercel preview | [https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app) | Preview only. Branch alias: [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app). Not production. DNS was not moved. |
+| Vercel preview | [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app) | Preview only. Latest verified deployment: [https://pomelo-uniz-portal-3ws8dp4a5-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-3ws8dp4a5-sreecharan-desus-projects.vercel.app). Unique deployment hosts change on each push. Not production. DNS was not moved. |
 
 UniZ runs on a **single VPS + Cloudflare free**:
 

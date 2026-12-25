@@ -9,10 +9,10 @@ UniZ is not a single Vercel application. Production today is Cloudflare Pages fo
 | Production portal | [https://uniz.rguktong.in](https://uniz.rguktong.in) |
 | Production API | [https://api-uniz.rguktong.in](https://api-uniz.rguktong.in) |
 | Production college site | [https://rguktong.in](https://rguktong.in) |
-| Vercel preview | [https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app) |
-| Vercel preview branch alias | [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app) |
+| Vercel preview | [https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-git-cursor-a58de9-sreecharan-desus-projects.vercel.app) |
+| Vercel preview deployment | [https://pomelo-uniz-portal-3ws8dp4a5-sreecharan-desus-projects.vercel.app](https://pomelo-uniz-portal-3ws8dp4a5-sreecharan-desus-projects.vercel.app) |
 
-Production is [https://uniz.rguktong.in](https://uniz.rguktong.in): Cloudflare Pages for the portal, k3s for the API. The Vercel URLs above are a preview of `apps/uniz-portal` from branch `cursor/uniz-vercel-audit-7aed`. They are not production. DNS was not moved.
+Production is [https://uniz.rguktong.in](https://uniz.rguktong.in): Cloudflare Pages for the portal, k3s for the API. The Vercel URLs above are a preview of `apps/uniz-portal` from branch `cursor/uniz-vercel-audit-7aed`. They are not production. DNS was not moved. The branch alias stays with this branch. The unique deployment host changes on each push.
 
 A public fetch of the preview returns the portal HTML (`uniZ — RGUKT Ongole campus portal`). `/developers` and `/student/signin` also load. The preview serves static pages only.
 
@@ -76,7 +76,7 @@ Local names: [apps/uniz-portal/.env.example](../../apps/uniz-portal/.env.example
 
 The preview serves the public portal pages. Sign-in against the current production API fails until operators change host allowlists and the preview is rebuilt with the `/api/v1` API base. None of these are fixed by `vercel.json` alone.
 
-1. **CORS.** Gateway `CLIENT_URL` is an exact origin list. Production currently allows `https://uniz.rguktong.in` and `https://www.uniz.rguktong.in`. A preflight from `https://pomelo-uniz-portal-pqtdgjxg5-sreecharan-desus-projects.vercel.app` gets HTTP 204 and no `Access-Control-Allow-Origin`. The same preflight from `https://uniz.rguktong.in` returns `Access-Control-Allow-Origin: https://uniz.rguktong.in`. Add the exact preview origin to `CLIENT_URL` and restart gateway-api. Preview URLs change per deploy; this repo does not treat `*.vercel.app` as a wildcard allowlist.
+1. **CORS.** Gateway `CLIENT_URL` is an exact origin list. Production currently allows `https://uniz.rguktong.in` and `https://www.uniz.rguktong.in`. A preflight from the Vercel preview origin gets HTTP 204 and no `Access-Control-Allow-Origin`. The same preflight from `https://uniz.rguktong.in` returns `Access-Control-Allow-Origin: https://uniz.rguktong.in`. Add the exact preview origin to `CLIENT_URL` and restart gateway-api. Preview URLs change per deploy; this repo does not treat `*.vercel.app` as a wildcard allowlist.
 2. **Turnstile.** Production site keys are bound to hostnames. Add the Vercel host, or sign-in stays on the security check.
 3. **Passkeys.** Production RP ID is `uniz.rguktong.in`. Passkeys registered on the campus host will not work on a `vercel.app` host. Password sign-in remains the fallback after CORS is fixed.
 4. **CMS origin guard.** Public CMS reads allow a fixed origin list (including an old `uniz-rgukt.vercel.app` host). A new Vercel origin needs either that list updated or `VITE_CMS_PUBLIC_API_KEY` set.
