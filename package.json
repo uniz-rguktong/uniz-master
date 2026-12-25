@@ -70,8 +70,8 @@
   "devDependencies": {
     "concurrently": "^8.2.2",
     "dotenv": "^17.3.1",
-    "playwright": "^1.65.1",
-    "prettier": "^3.10.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.5.3"
