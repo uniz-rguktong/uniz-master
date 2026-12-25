@@ -10,7 +10,15 @@
 
 ### What you are looking at
 
-UniZ is the exam-cell, attendance, and campus admin platform for RGUKT Ongole. The public college website is [rguktong.in](https://rguktong.in); UniZ itself lives at [uniz.rguktong.in](https://uniz.rguktong.in). Outpass is parked.
+UniZ is the exam-cell, attendance, and campus admin platform for RGUKT Ongole. The public college website is [rguktong.in](https://rguktong.in); UniZ itself lives at [https://uniz.rguktong.in](https://uniz.rguktong.in). Outpass is parked.
+
+## Live URLs
+
+| Surface | URL | Host |
+|---|---|---|
+| Production portal | [https://uniz.rguktong.in](https://uniz.rguktong.in) | Cloudflare Pages. The API stays on k3s at [https://api-uniz.rguktong.in](https://api-uniz.rguktong.in). |
+| Production college site | [https://rguktong.in](https://rguktong.in) | Cloudflare Pages. Landing API stays on the VPS. |
+| Vercel preview | None recorded | A Vercel host, if created later, is a preview only. Record that preview URL here and label it as a preview. Do not treat it as production, and do not move DNS. |
 
 UniZ runs on a **single VPS + Cloudflare free**:
 
@@ -20,7 +28,7 @@ UniZ runs on a **single VPS + Cloudflare free**:
 | **VPS (k3s)** | APIs, VitePress docs, landing-api, Postgres, Redis, uploads, observability |
 | **Off-box** | AWS SES for mail only |
 
-There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. The platform monorepo is [`unizhq/pomelo`](https://github.com/unizhq/pomelo). APIs, Postgres, and Redis stay on the VPS. A Vercel host can serve only the static portal; see [docs/ops/VERCEL.md](docs/ops/VERCEL.md).
+There is no always-on legacy monolith (`uniz-api` is gone). Public API traffic is **host nginx → Traefik → `uniz-gateway-api` → microservices**. The platform monorepo is [`unizhq/pomelo`](https://github.com/unizhq/pomelo). Production is Cloudflare Pages plus the k3s API, not a Vercel deployment. APIs, Postgres, and Redis stay on the VPS. See [docs/ops/VERCEL.md](docs/ops/VERCEL.md).
 
 ### Request path
 

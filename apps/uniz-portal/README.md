@@ -1,8 +1,8 @@
 # UniZ Portal
 
-Student, faculty, and admin SPA for [uniz.rguktong.in](https://uniz.rguktong.in).
+Student, faculty, and admin SPA for [https://uniz.rguktong.in](https://uniz.rguktong.in).
 
-React + Vite + TypeScript + Tailwind. Production hosting is **Cloudflare Pages** (the k3s portal Deployment is parked). A Vercel preview can serve this SPA only when `VITE_API_URL` points at the existing API; see [docs/ops/VERCEL.md](../../docs/ops/VERCEL.md).
+React + Vite + TypeScript + Tailwind. Production hosting is **Cloudflare Pages** at [https://uniz.rguktong.in](https://uniz.rguktong.in); the API stays on k3s (the k3s portal Deployment is parked). No Vercel preview URL is recorded. A later Vercel host would be a preview only; see [docs/ops/VERCEL.md](../../docs/ops/VERCEL.md).
 
 ## Brand & home
 
