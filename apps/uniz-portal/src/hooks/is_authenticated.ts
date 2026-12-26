@@ -118,6 +118,7 @@ export function useIsAuth() {
         "caretaker_male",
         "caretaker_female",
         "coe",
+        "results_editor",
       ];
 
       const roleToVerify = resolveAdminPortalRole(decoded);

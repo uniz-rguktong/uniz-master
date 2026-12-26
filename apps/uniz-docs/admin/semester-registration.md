@@ -7,6 +7,10 @@ Semester registration in uniZ replaces external spreadsheets for subject enrollm
 
 ---
 
+::: tip Semester already over?
+Do not use registration for a finished semester. Load it from one Excel workbook with [Completed semesters](/admin/completed-semesters). Students do not register again.
+:::
+
 ## Who does what
 
 | Role | Responsibilities |
