@@ -24,6 +24,24 @@ test("an AY semester only appears under its own year", () => {
   assert.equal(matchesSemesterSelection(id, "E4", "SEM-2"), false);
 });
 
+test("a remedial pass under another subject id clears the backlog", () => {
+  const row = (subjectId, points, attemptNumber, semesterId = "O21-E1-SEM-2") => ({
+    semesterId,
+    subjectId,
+    grade: points,
+    attemptNumber,
+    subject: { code: "23EC1203", credits: 3 },
+  });
+  const summary = summarizeGrades([
+    row("HIST-23EC1203", 0, 1),
+    row("23EC1203", 6, 2, "O21-E4-SEM-1"),
+  ]);
+  assert.equal(summary.totalBacklogs, 0);
+  assert.equal(summary.effectiveGrades.length, 1);
+  assert.equal(summary.effectiveGrades[0].grade, 6);
+  assert.equal(summary.effectiveGrades[0].semesterId, "O21-E1-SEM-2");
+});
+
 test("AY semester gets its own SGPA and counts toward CGPA", () => {
   const grade = (semesterId, subjectId, points) => ({
     semesterId,

@@ -18,8 +18,22 @@ export interface GradeWithSubject {
   isRemedial?: boolean | null;
   passDate?: Date | string | null;
   subject?: {
+    code?: string | null;
     credits?: number | null;
   } | null;
+}
+
+/**
+ * Identity of a course across attempts. The catalogue code wins over the row
+ * id, so a remedial pass stored under another subject id (for example a
+ * HIST- legacy id and the current catalogue id) still replaces the failed
+ * grade instead of leaving a phantom backlog.
+ */
+function courseKey(grade: GradeWithSubject): string {
+  const code = String(grade.subject?.code || "")
+    .trim()
+    .toUpperCase();
+  return code || grade.subjectId;
 }
 
 export interface SemesterGpa {
@@ -152,7 +166,7 @@ export function effectiveGrades(grades: GradeWithSubject[]): GradeWithSubject[] 
   const bySubject = new Map<string, GradeWithSubject[]>();
 
   for (const grade of grades) {
-    const key = grade.subjectId;
+    const key = courseKey(grade);
     if (!key) continue;
     const attempts = bySubject.get(key);
     if (attempts) attempts.push(grade);

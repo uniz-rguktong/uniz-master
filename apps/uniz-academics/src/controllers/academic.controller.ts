@@ -746,11 +746,14 @@ export const bulkUpdateGrades = async (
         const studentId = String(u.studentId || "").toUpperCase();
         const batch = studentId.substring(0, 3);
 
-        // 1. Find all existing grade entries for this student and subject
+        // 1. Find the existing entries for this student, subject and attempt.
+        // Other attempts (remedials) are separate records and must survive.
+        const attemptNumber = Math.max(1, Math.trunc(Number(u.attemptNumber)) || 1);
         const existingGrades = await prisma.grade.findMany({
           where: {
             studentId,
             subjectId: resolvedSubjectId,
+            attemptNumber,
           },
         });
 
@@ -768,6 +771,7 @@ export const bulkUpdateGrades = async (
               where: {
                 studentId,
                 subjectId: resolvedSubjectId,
+                attemptNumber,
                 id: { not: canonicalMatch.id },
               },
             });
@@ -793,6 +797,7 @@ export const bulkUpdateGrades = async (
             where: {
               studentId,
               subjectId: resolvedSubjectId,
+              attemptNumber,
               id: { not: targetId },
             },
           });
@@ -816,6 +821,8 @@ export const bulkUpdateGrades = async (
               studentId,
               subjectId: resolvedSubjectId,
               semesterId: canonicalSemester,
+              attemptNumber,
+              isRemedial: attemptNumber > 1,
               grade: pointValue,
               batch,
               subjectNameOverride: u.subjectNameOverride,
