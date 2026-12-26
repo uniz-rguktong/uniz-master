@@ -84,6 +84,16 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 }, // 50MB
 });
+import { requireRoles, requireStaff } from "../middlewares/role.middleware";
+import {
+  ATTENDANCE_PUBLISH_ROLES,
+  ELECTIVE_MANAGE_ROLES,
+  FACULTY_ADMIN_ROLES,
+  SEATING_UPLOAD_ROLES,
+  SEMESTER_MANAGE_ROLES,
+  SEMESTER_REVIEW_ROLES,
+} from "../utils/route-access";
+
 const router = Router();
 router.use(routerRateLimiter);
 
@@ -94,7 +104,7 @@ router.get("/grades", getGrades);
 router.get("/grades/batch", getBatchGrades);
 router.post("/grades/add", addGrades);
 router.put("/grades/bulk-update", bulkUpdateGrades);
-router.get("/grades/template", getGradesTemplate);
+router.get("/grades/template", requireStaff, getGradesTemplate);
 router.get("/grades/download/:semesterId", downloadGrades);
 router.post(
   "/grades/upload",
@@ -121,10 +131,14 @@ router.get("/attendance/publish/progress", getPublishProgress);
 // Attendance
 router.get("/attendance", getAttendance);
 router.post("/attendance/add", addAttendance);
-router.get("/attendance/template", getAttendanceTemplate);
+router.get("/attendance/template", requireStaff, getAttendanceTemplate);
 router.get("/attendance/download/:semesterId", downloadAttendance);
 router.post("/attendance/upload", upload.single("file"), uploadAttendance);
-router.post("/attendance/publish-email", publishAttendance); // Deprecated in favor of direct download but keeping for audit compliance
+router.post(
+  "/attendance/publish-email",
+  requireRoles(ATTENDANCE_PUBLISH_ROLES),
+  publishAttendance,
+); // Deprecated in favor of direct download but keeping for audit compliance
 
 // Subjects
 router.get("/subjects", getSubjects);
@@ -151,16 +165,16 @@ router.post(
 router.patch("/semester/status/:id", updateSemesterStatus);
 router.put("/semester/status/:id", updateSemesterStatus);
 router.get("/semester/overview", getSemesterOverview);
-router.put("/semester/:id/config", updateSemesterConfig);
-router.post("/semester/:id/subjects", addSemesterSubjects);
-router.post("/semester/:id/advance", advanceSemester);
+router.put("/semester/:id/config", requireRoles(SEMESTER_MANAGE_ROLES), updateSemesterConfig);
+router.post("/semester/:id/subjects", requireRoles(SEMESTER_REVIEW_ROLES), addSemesterSubjects);
+router.post("/semester/:id/advance", requireRoles(SEMESTER_REVIEW_ROLES), advanceSemester);
 router.post("/semester/:id/publish/request-code", requestDirectPublishCode);
 router.post("/semester/:id/publish/resend-code", resendDirectPublishCode);
 router.post("/semester/:id/publish", confirmDirectPublish);
 router.get("/semester/:id/elective-groups", getElectiveGroups);
-router.post("/semester/:id/elective-groups", upsertElectiveGroup);
-router.delete("/semester/elective-groups/:groupId", deleteElectiveGroup);
-router.delete("/semester/:id", deleteSemester);
+router.post("/semester/:id/elective-groups", requireRoles(ELECTIVE_MANAGE_ROLES), upsertElectiveGroup);
+router.delete("/semester/elective-groups/:groupId", requireRoles(ELECTIVE_MANAGE_ROLES), deleteElectiveGroup);
+router.delete("/semester/:id", requireRoles(SEMESTER_MANAGE_ROLES), deleteSemester);
 
 router.get("/dean/review/:branch", getDeanAllocations);
 router.post("/dean/allocation", createAllocation);
@@ -203,11 +217,16 @@ router.get("/faculty", getFaculties);
 router.get("/faculty/:id", getFacultyProfile);
 router.post("/faculty", createFaculty);
 router.put("/faculty/:id", updateFaculty);
-router.delete("/faculty/:id", deleteFaculty);
+router.delete("/faculty/:id", requireRoles(FACULTY_ADMIN_ROLES), deleteFaculty);
 // Seating Arrangement
 router.get("/seating/student", getStudentSeating);
-router.get("/seating/template", getSeatingTemplate);
-router.post("/seating/upload", upload.single("file"), uploadSeating);
+router.get("/seating/template", requireStaff, getSeatingTemplate);
+router.post(
+  "/seating/upload",
+  requireRoles(SEATING_UPLOAD_ROLES),
+  upload.single("file"),
+  uploadSeating,
+);
 
 router.delete("/internal/student/:studentId", purgeStudentRecords);
 

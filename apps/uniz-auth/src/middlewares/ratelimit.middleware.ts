@@ -1,12 +1,20 @@
 import rateLimit from "express-rate-limit";
 import { API_ATTRIBUTION } from "@uniz/shared";
 
+/**
+ * One bucket per account. The controllers trim the username before the lookup,
+ * so padding it with spaces must not start a fresh bucket.
+ */
+function accountKey(req: any): string {
+  return String(req.body?.username ?? "").trim().toLowerCase() || req.ip;
+}
+
 // Standard Auth limiter (Username-aware to prevent campus IP collisions)
 export const rateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 50,
   keyGenerator: (req: any) =>
-    req.body.username?.toString().toLowerCase() || req.ip,
+    accountKey(req),
   message: {
     success: false,
     message: "Security threshold exceeded. Please try again after 15 minutes.",
@@ -23,7 +31,7 @@ export const otpRequestLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 2,
   keyGenerator: (req: any) =>
-    `otp_${req.body.username?.toString().toLowerCase() || req.ip}`,
+    `otp_${accountKey(req)}`,
   message: {
     success: false,
     message:
@@ -41,7 +49,7 @@ export const otpEmailLimiter = rateLimit({
   windowMs: 2 * 60 * 1000, // 2-minute cycle
   max: 4, // up to 4 email codes or resends
   keyGenerator: (req: any) =>
-    `email_${req.body.username?.toString().toLowerCase() || req.ip}`,
+    `email_${accountKey(req)}`,
   message: {
     success: false,
     message: "Email dispatch limit temporary reached. Please wait 2 minutes.",
@@ -58,7 +66,7 @@ export const otpHourLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 15, // Total 15 email-code requests per hour
   keyGenerator: (req: any) =>
-    `hour_${req.body.username?.toString().toLowerCase() || req.ip}`,
+    `hour_${accountKey(req)}`,
   message: {
     success: false,
     message: "Maximum hourly security requests reached. Try again later.",

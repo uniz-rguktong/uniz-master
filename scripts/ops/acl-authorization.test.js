@@ -68,3 +68,61 @@ describe("academic upload, export, and HOD cache authorization", () => {
     assert.match(cacheBlock, /student\?\.branch/);
   });
 });
+
+describe("routes that only proved the caller was signed in", () => {
+  it("guards academics changes by role", () => {
+    const routes = read("apps/uniz-academics/src/routes/academic.routes.ts");
+    for (const handler of [
+      "getGradesTemplate",
+      "getAttendanceTemplate",
+      "publishAttendance",
+      "updateSemesterConfig",
+      "addSemesterSubjects",
+      "advanceSemester",
+      "upsertElectiveGroup",
+      "deleteElectiveGroup",
+      "deleteSemester",
+      "deleteFaculty",
+      "getSeatingTemplate",
+      "uploadSeating",
+    ]) {
+      assert.match(
+        routes,
+        new RegExp(`(requireStaff|requireRoles\\([A-Z_]+\\)),[^;]*\\b${handler},?\\s*\\);`),
+        handler,
+      );
+    }
+    const access = read("apps/uniz-academics/src/utils/route-access.ts");
+    assert.equal(access.includes('"student",'), false);
+  });
+
+  it("checks the role before exporting students", () => {
+    const source = read("apps/uniz-user/src/controllers/bulk.controller.ts");
+    const handler = source.slice(
+      source.indexOf("export const exportStudentsSelective"),
+    );
+    assert.match(handler.slice(0, 400), /canExportStudents\(user\)/);
+  });
+
+  it("keeps the webadmin account out of reach of other staff", () => {
+    const auth = read("apps/uniz-auth/src/controllers/auth.controller.ts");
+    for (const name of ["toggleSuspension", "globalAdminResetPassword"]) {
+      const start = auth.indexOf(`export const ${name}`);
+      assert.match(
+        auth.slice(start, start + 2000),
+        /isWebadminLockedFrom\(requester, targetUser\.username\)/,
+        name,
+      );
+    }
+  });
+
+  it("limits internal notification routes to services", () => {
+    const routes = read("apps/uniz-notifications/src/routes/push.routes.ts");
+    assert.match(routes, /"\/internal\/push", requireInternal/);
+    assert.match(
+      routes,
+      /"\/internal\/subscriptions\/:username",\s+requireInternal/,
+    );
+    assert.equal(routes.includes("const { username, subscription }"), false);
+  });
+});

@@ -85,3 +85,17 @@ export const requireAdmin = (
   }
   next();
 };
+
+/**
+ * requireInternal — service-to-service routes. A user token is never enough.
+ */
+export const requireInternal = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (req.headers["x-internal-secret"] !== INTERNAL_SECRET) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+  next();
+};

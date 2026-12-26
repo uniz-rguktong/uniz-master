@@ -19,6 +19,7 @@ import {
 } from "../utils/student-upload-validation.util";
 import { processNextStudentBatch } from "../services/bulk-worker.service";
 import { resolveHodBranch } from "../utils/hod.util";
+import { canExportStudents } from "../utils/staff-access";
 
 const AUTH_SERVICE_URL =
   process.env.AUTH_SERVICE_URL || "http://localhost:3001";
@@ -338,6 +339,9 @@ export const exportStudentsSelective = async (
 ) => {
   try {
     const user = req.user;
+    if (!canExportStudents(user)) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
     const { branch, year, section, fields, batch } = req.query;
 
     // Build filter
