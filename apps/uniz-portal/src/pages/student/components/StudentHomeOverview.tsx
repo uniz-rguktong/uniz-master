@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { portalPrimaryButtonClass } from "@/lib/portal-ui";
 import { STUDENT_HOME_SUMMARY } from "../../../api/endpoints";
 import { cn } from "@/lib/utils";
@@ -40,6 +40,7 @@ type HomeSummary = {
     id: string;
     title: string;
     content: string;
+    link?: string | null;
     createdAt: string;
   }[];
   partial: {
@@ -325,9 +326,7 @@ export default function StudentHomeOverview() {
     <section className={overviewCardClass}>
       <SectionHead
         title="Notices"
-        action={
-          <OverviewLink to="/student/notifications">All notices</OverviewLink>
-        }
+        action={<OverviewLink to="/student/notices">All notices</OverviewLink>}
       />
       {data.notifications.length === 0 ? (
         <p className="text-body text-text-2">No campus notices right now.</p>
@@ -335,9 +334,23 @@ export default function StudentHomeOverview() {
         <ul className="divide-y divide-border">
           {data.notifications.slice(0, 3).map((notice) => (
             <li key={notice.id} className="py-2.5 first:pt-1">
-              <p className="text-body font-medium text-head [overflow-wrap:anywhere]">
-                {notice.title}
-              </p>
+              {notice.link && /^https?:\/\//i.test(notice.link) ? (
+                <a
+                  href={notice.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-body font-medium text-head underline-offset-2 [overflow-wrap:anywhere] hover:underline"
+                >
+                  {notice.title}
+                </a>
+              ) : (
+                <Link
+                  to="/student/notices"
+                  className="text-body font-medium text-head underline-offset-2 [overflow-wrap:anywhere] hover:underline"
+                >
+                  {notice.title}
+                </Link>
+              )}
               {notice.content ? (
                 <p className="mt-0.5 line-clamp-2 text-dense text-text-2 [overflow-wrap:anywhere]">
                   {notice.content}

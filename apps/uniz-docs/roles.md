@@ -16,6 +16,7 @@ This page is the **product** role list. The webadmin **Roles screen** (directory
 | `hod` | Head of Department | Department student view, elective review, registration tracking | Live |
 | `dean` | Dean | Academic oversight: curriculum, reports, banners, alerts | Live |
 | `director` | Director | Campus direction: reports, curriculum, user records | Live |
+| `results_editor` | Results desk staff | Upload and edit grades and attendance, and import completed semesters. Nothing else: no student, staff, registration or campus tools. | Live |
 | `swo` | Student Welfare Officer | Grievance queue | Live for grievances. Outpass approval is parked. |
 | `webadmin` | Canonical platform administrator | Full campus administration | Live, one account only |
 | `caretaker_male` / `caretaker_female` | Hostel caretakers | First-level outpass approval | **Parked** |

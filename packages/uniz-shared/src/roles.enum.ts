@@ -12,6 +12,10 @@ export enum UserRole {
   COE = "coe",
   AO = "ao",
 
+  // Can upload and edit grades and attendance, and import completed
+  // semesters. No student, staff, or registration management.
+  RESULTS_EDITOR = "results_editor",
+
   SWO = "swo",
   WARDEN_MALE = "warden_male",
   WARDEN_FEMALE = "warden_female",
@@ -32,6 +36,7 @@ export const ADMIN_ROLES: string[] = [
   UserRole.DIRECTOR,
   UserRole.COE,
   UserRole.AO,
+  UserRole.RESULTS_EDITOR,
   UserRole.SWO,
   UserRole.HOD,
   UserRole.FACULTY,

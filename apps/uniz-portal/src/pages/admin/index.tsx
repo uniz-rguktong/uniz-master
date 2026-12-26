@@ -48,7 +48,7 @@ export default function Admin() {
   const decoded = adminToken ? parseJwt(adminToken) : null;
   const role = resolveAdminPortalRole(decoded, username);
 
-  if (role === "webadmin" || role === "coe") {
+  if (role === "webadmin" || role === "coe" || role === "results_editor") {
     return <WebadminDashboard />;
   }
 

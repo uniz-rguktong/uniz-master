@@ -440,6 +440,16 @@ export default function App() {
             }
           />
           <Route
+            path="/student/notices"
+            element={
+              <MaintenanceGuard>
+                <PageTransition>
+                  <Sidebar content="notices" />
+                </PageTransition>
+              </MaintenanceGuard>
+            }
+          />
+          <Route
             path="/student/notifications"
             element={
               <MaintenanceGuard>

@@ -57,6 +57,7 @@ export const STAFF_ROLE_USERNAMES = [
   "director",
   "coe",
   "ao",
+  "results_editor",
   "swo",
   "warden_male",
   "warden_female",

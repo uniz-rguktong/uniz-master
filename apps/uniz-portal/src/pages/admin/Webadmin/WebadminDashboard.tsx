@@ -44,6 +44,7 @@ import { parseJwt } from "@/utils/security";
 import { resolveAdminPortalRole } from "@/utils/adminRole";
 import DatabaseSection from "./database/DatabaseSection";
 import HelpSection from "./HelpSection";
+import CompletedSemesterImport from "./CompletedSemesterImport";
 import RoleManagement from "../RoleManagement";
 import { HowToButton } from "@/components/help/HowToButton";
 
@@ -68,39 +69,61 @@ export default function WebadminDashboard() {
   const canManageRoles = portalRole === "webadmin";
   const showHelp = role === "webadmin" || portalRole === "webadmin";
 
+  const isResultsEditor = role === "results_editor";
   const allowedTabs = useMemo(
     () =>
-      filterOutpassOutingTabs([
-        "dashboard",
-        "student",
-        ...(role === "webadmin" || role === "coe" ? ["student_bulk"] : []),
-        ...(role === "swo" ? ["grievances", "outpass", "outings"] : []),
-        ...(role === "webadmin" || role === "coe"
-          ? [
-              "attendance",
-              "grades",
-              "subjects",
-              "semester_registration",
-              "faculty_mgmt",
-              "system_logs",
-            ]
-          : []),
-        "banners",
-        "updates",
-        "website_updates",
-        ...(portalRole === "webadmin" ? ["website_editor"] : []),
-        "push_alerts",
-        "security",
-        ...(canUseDatabase ? ["database"] : []),
-        ...(canManageRoles ? ["role_mgmt"] : []),
-        ...(showHelp ? ["help"] : []),
-      ] as const),
-    [role, portalRole, canUseDatabase, canManageRoles, showHelp],
+      isResultsEditor
+        ? (["attendance", "grades", "completed_semester", "security"] as const)
+        : filterOutpassOutingTabs([
+            "dashboard",
+            "student",
+            ...(role === "webadmin" || role === "coe" ? ["student_bulk"] : []),
+            ...(role === "swo" ? ["grievances", "outpass", "outings"] : []),
+            ...(role === "webadmin" || role === "coe"
+              ? [
+                  "attendance",
+                  "grades",
+                  "subjects",
+                  "semester_registration",
+                  "completed_semester",
+                  "faculty_mgmt",
+                  "system_logs",
+                ]
+              : []),
+            "banners",
+            "updates",
+            "website_updates",
+            ...(portalRole === "webadmin" ? ["website_editor"] : []),
+            "push_alerts",
+            "security",
+            ...(canUseDatabase ? ["database"] : []),
+            ...(canManageRoles ? ["role_mgmt"] : []),
+            ...(showHelp ? ["help"] : []),
+          ] as const),
+    [role, portalRole, isResultsEditor, canUseDatabase, canManageRoles, showHelp],
   );
 
-  const { activeTab, setActiveTab } = useAdminSectionRoute(allowedTabs);
+  const { activeTab, setActiveTab } = useAdminSectionRoute(
+    allowedTabs,
+    (isResultsEditor ? "grades" : "dashboard") as (typeof allowedTabs)[number],
+  );
 
-  const navGroups = [
+  const resultsEditorNav = [
+    {
+      group: "Academic",
+      items: [
+        { id: "attendance", label: "Attendance Upload", icon: Layout },
+        { id: "grades", label: "Grades Upload", icon: GraduationCap },
+        { id: "completed_semester", label: "Completed Semesters", icon: CalendarClock },
+      ],
+    },
+    {
+      group: "Management",
+      items: [{ id: "security", label: "Security", icon: Lock }],
+    },
+  ];
+
+  const fullNavGroups = [
     {
       group: null,
       items: [{ id: "dashboard", label: "Overview", icon: LayoutDashboard }],
@@ -153,6 +176,11 @@ export default function WebadminDashboard() {
                 label: "Semester Registration",
                 icon: CalendarClock,
               },
+              {
+                id: "completed_semester",
+                label: "Completed Semesters",
+                icon: CalendarClock,
+              },
             ]
           : []),
       ],
@@ -197,6 +225,8 @@ export default function WebadminDashboard() {
       : []),
   ];
 
+  const navGroups = isResultsEditor ? resultsEditorNav : fullNavGroups;
+
   const { logout } = useLogout();
 
   const renderComingSoon = (title: string) => (
@@ -231,6 +261,8 @@ export default function WebadminDashboard() {
         return <CurriculumManager />;
       case "semester_registration":
         return <SemesterBuilder />;
+      case "completed_semester":
+        return <CompletedSemesterImport />;
       case "security":
         return <SecuritySection username={username} />;
       case "website_updates":

@@ -11,6 +11,7 @@ const {
   grievanceSummarySql,
   authAccountsSql,
   activeStudentCountSql,
+  studentRegistrationSql,
   academicsOverviewSql,
   studentAttendanceSql,
   studentLatestSgpaSql,
@@ -139,4 +140,10 @@ test("semester trend is chronological with a running CGPA", () => {
   assert.equal(trend[2].sgpa, null);
   assert.equal(trend[2].inProgress, true);
   assert.equal(trend[2].attendancePct, 90);
+});
+
+test("student registration semester is filtered to the student's own batch", () => {
+  const sql = studentRegistrationSql("uniz_academics");
+  assert.match(sql, /sem\.batch\s*=\s*\$2/);
+  assert.match(sql, /"studentId"\s*=\s*\$1/);
 });
