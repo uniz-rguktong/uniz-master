@@ -27,15 +27,15 @@ export function PublicHeader({
 
 export function PublicFooter() {
   return (
-    <footer className="mt-16 border-t border-[var(--sb-border)] bg-navy-900 text-white">
-      <div className="mx-auto flex w-full max-w-[1232px] flex-col gap-6 px-5 py-10 min-[821px]:flex-row min-[821px]:items-end min-[821px]:justify-between min-[821px]:px-10">
+    <footer className="mt-10 border-t border-[var(--sb-border)] bg-navy-900 text-white">
+      <div className="mx-auto flex w-full max-w-[1232px] flex-col gap-3 px-5 py-4 min-[821px]:flex-row min-[821px]:items-end min-[821px]:justify-between min-[821px]:px-10">
         <div>
-          <Lockup height={40} tone="chrome" title="uniZ" />
-          <p className="mt-4 max-w-[360px] text-dense leading-[22px] text-navy-300">
+          <Lockup height={32} tone="chrome" title="uniZ" />
+          <p className="mt-1 max-w-[360px] text-dense leading-[22px] text-navy-300">
             Rajiv Gandhi University of Knowledge Technologies, Ongole.
           </p>
         </div>
-        <nav className="flex flex-wrap items-center gap-x-6 gap-y-3 text-dense text-navy-300">
+        <nav className="flex flex-wrap gap-x-6 text-dense text-navy-300 [&>a]:flex [&>a]:min-h-11 [&>a]:items-center">
           <Link to="/student/signin" className="hover:text-white">
             Student sign in
           </Link>
@@ -51,7 +51,7 @@ export function PublicFooter() {
         </nav>
       </div>
       <div className="border-t border-navy-700">
-        <p className="mx-auto w-full max-w-[1232px] px-5 py-5 text-small text-navy-300 min-[821px]:px-10">
+        <p className="mx-auto w-full max-w-[1232px] px-5 py-3 text-small text-navy-300 min-[821px]:px-10">
           © {new Date().getFullYear()} uniZ · RGUKT Ongole ·{" "}
           <a
             href="https://gradelite.sreecharandesu.in"

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { portalPrimaryButtonClass } from "@/lib/portal-ui";
 import { STUDENT_HOME_SUMMARY } from "../../../api/endpoints";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -71,9 +72,9 @@ function Metric({
   tone?: "warning";
 }) {
   return (
-    <div className="min-w-0 bg-tile px-4 py-4 min-[821px]:px-6 min-[821px]:py-5">
+    <div className="min-w-0 bg-tile px-4 py-3 min-[821px]:px-5 min-[821px]:py-4">
       <p className="text-dense text-text-2">{label}</p>
-      <p className="mt-1 font-sans text-[28px] font-semibold leading-9 tracking-[-0.01em] tabular-nums text-head min-[821px]:text-[32px] min-[821px]:leading-10">
+      <p className="mt-1 font-sans text-h2 font-semibold tabular-nums text-head">
         {value}
       </p>
       <p
@@ -188,7 +189,7 @@ export default function StudentHomeOverview() {
   const reg = data.registration;
 
   const metrics = (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border min-[821px]:grid-cols-4">
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-sm min-[821px]:grid-cols-4">
       <Metric
         label="Attendance"
         value={attendancePct === null ? "—" : `${attendancePct.toFixed(1)}%`}
@@ -244,7 +245,7 @@ export default function StudentHomeOverview() {
       </OverviewTextButton>
     </div>
   ) : (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-tile px-4 py-1 min-[821px]:px-6">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-tile px-4 py-1 shadow-sm min-[821px]:px-6">
       <p className="min-w-0 truncate py-2 text-body text-text-2">
         <span
           className={cn(
@@ -263,9 +264,18 @@ export default function StudentHomeOverview() {
         <span className="mx-1.5 text-text-3">·</span>
         {reg.registered ? "Registered" : reg.label}
       </p>
-      <OverviewLink to="/student/registration">
-        {reg.registered ? "View registration" : "Registration"}
-      </OverviewLink>
+      {!reg.registered && !reg.empty ? (
+        <Link
+          to="/student/registration"
+          className={cn(portalPrimaryButtonClass, "my-1 shrink-0")}
+        >
+          Register now
+        </Link>
+      ) : (
+        <OverviewLink to="/student/registration">
+          {reg.registered ? "View registration" : "Registration"}
+        </OverviewLink>
+      )}
     </div>
   );
 
@@ -297,7 +307,7 @@ export default function StudentHomeOverview() {
           {data.latestResults.map((row, index) => (
             <li
               key={`${row.subject}-${index}`}
-              className="flex items-start justify-between gap-3 py-3 first:pt-1"
+              className="flex items-start justify-between gap-3 py-2.5 first:pt-1"
             >
               <span className="min-w-0 break-words text-body text-head">
                 {row.subject}
@@ -323,7 +333,7 @@ export default function StudentHomeOverview() {
       ) : (
         <ul className="divide-y divide-border">
           {data.notifications.slice(0, 3).map((notice) => (
-            <li key={notice.id} className="py-3 first:pt-1">
+            <li key={notice.id} className="py-2.5 first:pt-1">
               {notice.link && /^https?:\/\//i.test(notice.link) ? (
                 <a
                   href={notice.link}
@@ -359,9 +369,13 @@ export default function StudentHomeOverview() {
   );
 
   return (
-    <div className="min-w-0 space-y-4 min-[821px]:space-y-6">
-      {metrics}
+    <div className="min-w-0 space-y-4">
       {registrationLine}
+      {metrics}
+      <div className="grid grid-cols-1 gap-4 min-[1100px]:grid-cols-12">
+        <div className="grid min-w-0 min-[1100px]:col-span-7">{results}</div>
+        <div className="grid min-w-0 min-[1100px]:col-span-5">{notices}</div>
+      </div>
       {trend.length > 0 ? (
         <Suspense
           fallback={
@@ -374,10 +388,6 @@ export default function StudentHomeOverview() {
           <SemesterTrendCharts trend={trend} />
         </Suspense>
       ) : null}
-      <div className="grid grid-cols-1 items-start gap-6 min-[1100px]:grid-cols-12">
-        <div className="min-w-0 min-[1100px]:col-span-7">{results}</div>
-        <div className="min-w-0 min-[1100px]:col-span-5">{notices}</div>
-      </div>
     </div>
   );
 }

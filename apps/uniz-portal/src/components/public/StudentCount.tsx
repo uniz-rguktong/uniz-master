@@ -18,7 +18,7 @@ export function StudentCount() {
   }, []);
 
   return (
-    <p className="mt-6 min-h-6 text-body text-navy-300">
+    <p className="mt-4 min-h-6 text-body text-navy-300">
       {count > 0 ? (
         <>
           Used by{" "}

@@ -1,12 +1,12 @@
 import { useState, useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  PanelLeftClose,
+  PanelLeftOpen,
   LogOut,
   Search,
   Menu,
   X,
-  ChevronLeft,
-  ChevronRight,
   Shield,
   type LucideIcon,
 } from "lucide-react";
@@ -154,26 +154,11 @@ export default function AdminShell({
   const sidebar = (mobile: boolean) => (
     <aside
       className={cn(
-        "relative flex h-full min-h-0 w-[248px] shrink-0 flex-col border-r border-[var(--sb-border)] bg-navy-900 text-navy-300",
-        mobile ? "h-dvh w-[280px]" : isSidebarOpen ? "w-[248px]" : "w-[72px]",
+        "relative flex h-full min-h-0 w-[232px] shrink-0 flex-col border-r border-[var(--sb-border)] bg-navy-900 text-navy-300",
+        mobile ? "h-dvh w-[280px]" : isSidebarOpen ? "w-[232px]" : "w-[72px]",
       )}
       data-admin-chrome=""
     >
-      {mobile ? null : (
-        <button
-          type="button"
-          onClick={() => setIsSidebarOpen((value) => !value)}
-          className="absolute -right-3 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--sb-border)] bg-navy-900 text-navy-300 shadow-sm transition-colors hover:bg-navy-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          aria-label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-          title={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-        >
-          {isSidebarOpen ? (
-            <ChevronLeft size={16} strokeWidth={2} aria-hidden />
-          ) : (
-            <ChevronRight size={16} strokeWidth={2} aria-hidden />
-          )}
-        </button>
-      )}
       <div
         className={cn(
           "flex h-16 shrink-0 items-center border-b border-[var(--sb-div)] px-3",
@@ -245,10 +230,10 @@ export default function AdminShell({
                       onClick={() => selectTab(item.id)}
                       title={!mobile && !isSidebarOpen ? item.label : undefined}
                       className={cn(
-                        "flex h-10 w-full items-center gap-3 rounded-md px-3 text-left text-dense transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        "relative flex h-10 w-full items-center gap-3 rounded-sm px-3 text-left text-dense transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         !mobile && !isSidebarOpen && "justify-center px-0",
                         isActive
-                          ? "bg-navy-800 font-semibold text-white"
+                          ? "bg-navy-800 font-semibold text-white before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-white"
                           : adminNavInactiveClass,
                       )}
                     >
@@ -267,6 +252,28 @@ export default function AdminShell({
 
       <div className="mt-auto shrink-0 border-t border-[var(--sb-div)] p-3">
         {sidebarFooter}
+        {mobile ? null : (
+          <button
+            type="button"
+            onClick={() => setIsSidebarOpen((value) => !value)}
+            aria-label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            title={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            className={cn(
+              "mb-1 flex h-11 w-full items-center gap-3 rounded-sm px-3 text-dense font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              adminNavInactiveClass,
+              !isSidebarOpen && "justify-center px-0",
+            )}
+          >
+            {isSidebarOpen ? (
+              <>
+                <PanelLeftClose size={18} strokeWidth={1.75} aria-hidden />
+                <span>Collapse</span>
+              </>
+            ) : (
+              <PanelLeftOpen size={18} strokeWidth={1.75} aria-hidden />
+            )}
+          </button>
+        )}
         <div className={cn("flex items-center gap-3", !mobile && !isSidebarOpen && "flex-col")}>
           <button
             ref={avatarBtnRef}
@@ -300,7 +307,7 @@ export default function AdminShell({
   );
 
   return (
-    <div className="fixed inset-x-0 top-0 z-20 flex h-app-frame w-full overflow-hidden bg-bg text-text">
+    <div className="fixed inset-x-0 top-0 z-20 flex h-app-frame w-full overflow-hidden bg-surface-2 text-text">
       <div className="sticky top-0 hidden h-full shrink-0 self-start min-[821px]:flex">{sidebar(false)}</div>
 
       {mobileOpen ? (
@@ -343,7 +350,7 @@ export default function AdminShell({
         <header
           data-admin-chrome=""
           className={cn(
-            "z-30 hidden h-16 shrink-0 items-center gap-3 border-b border-border bg-bg px-10 min-[821px]:flex",
+            "z-30 hidden h-16 shrink-0 items-center gap-3 border-b border-border bg-surface px-10 min-[821px]:flex",
             headerAlign === "between" || headerLeft ? "justify-between" : "justify-end",
           )}
         >

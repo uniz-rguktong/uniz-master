@@ -348,6 +348,16 @@ export default function App() {
             }
           />
           <Route
+            path="/student/profile"
+            element={
+              <MaintenanceGuard>
+                <PageTransition>
+                  <Sidebar content="profile" />
+                </PageTransition>
+              </MaintenanceGuard>
+            }
+          />
+          <Route
             path="/student/security"
             element={
               <MaintenanceGuard>

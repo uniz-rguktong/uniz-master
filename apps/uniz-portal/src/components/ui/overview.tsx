@@ -6,10 +6,10 @@ import { Button } from "@/components/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 export const overviewSectionTitleClass =
-  "font-serif text-[22px] font-normal leading-[30px] tracking-[-0.01em] text-head min-[821px]:text-[24px] min-[821px]:leading-8";
+  "text-h3 text-head";
 
 export const overviewCardClass =
-  "min-w-0 rounded-lg border border-border bg-tile p-4 min-[640px]:p-6";
+  "min-w-0 rounded-lg border border-border bg-tile p-4 shadow-sm min-[640px]:p-5";
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
