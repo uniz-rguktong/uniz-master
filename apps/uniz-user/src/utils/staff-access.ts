@@ -1,4 +1,9 @@
-import { accessRole, isWebadmin, resolveEffectiveRole } from "@uniz/shared";
+import {
+  accessRole,
+  isWebadmin,
+  resolveEffectiveRole,
+  resolveHodBranch,
+} from "@uniz/shared";
 
 export const DIRECTORY_ROLES = ["webadmin", "dean", "director"] as const;
 
@@ -40,6 +45,65 @@ export function webadminTargetBlocked(
     String(targetUsername || "").trim().toLowerCase() === "webadmin" &&
     !isWebadmin(requester)
   );
+}
+
+/** Roles only the webadmin may grant, or edit on someone else. */
+const PROTECTED_STAFF_ROLES = ["webadmin", "dean", "director", "coe", "results_editor"];
+const HOD_MANAGED_ROLES = ["teacher", "faculty"];
+
+function branchKey(department: string): string {
+  const upper = department.trim().toUpperCase();
+  return ({ CIVIL: "CE", MECH: "ME" } as Record<string, string>)[upper] || upper;
+}
+
+/**
+ * Why a staff create, edit or delete is refused, or null when it is allowed.
+ * `target` is null for a new account.
+ */
+export function staffChangeBlocked(
+  requester: (RoleUser & { department?: string }) | undefined,
+  target: { username: string; role?: string | null; department?: string | null } | null,
+  change: { role?: string; department?: string; username?: string } = {},
+): string | null {
+  if (!requester) return "Access denied";
+  if (isWebadmin(requester)) return null;
+
+  const isHod = resolveEffectiveRole(requester) === "hod";
+  const isSelf =
+    !!target &&
+    target.username.toLowerCase() === String(requester.username || "").toLowerCase();
+  const current = String(target?.role || "").toLowerCase();
+  const next = String(change.role || "").toLowerCase();
+
+  if (
+    target &&
+    change.username &&
+    change.username.toLowerCase() !== target.username.toLowerCase()
+  ) {
+    return "Only webadmin can change a username.";
+  }
+  if (target && !isSelf && PROTECTED_STAFF_ROLES.includes(current)) {
+    return "Only webadmin can change this account.";
+  }
+  if (
+    next &&
+    next !== current &&
+    (PROTECTED_STAFF_ROLES.includes(next) || (isHod && !HOD_MANAGED_ROLES.includes(next)))
+  ) {
+    return "Only webadmin can assign this role.";
+  }
+  if (isHod) {
+    const branch = branchKey(resolveHodBranch(requester));
+    const outside = (department: string) => branchKey(department) !== branch;
+    if (target && !isSelf) {
+      if (!HOD_MANAGED_ROLES.includes(current)) return "HODs can only manage teaching staff.";
+      if (outside(target.department || "")) return "HODs can only manage their own department.";
+    }
+    if (change.department ? outside(change.department) : !target) {
+      return "HODs can only manage their own department.";
+    }
+  }
+  return null;
 }
 
 export function isDirectoryWebadmin(user: RoleUser | undefined): boolean {

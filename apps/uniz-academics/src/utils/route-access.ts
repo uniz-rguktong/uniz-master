@@ -4,6 +4,9 @@
  */
 export const SEMESTER_MANAGE_ROLES = ["webadmin", "coe", "director"];
 export const SEMESTER_REVIEW_ROLES = [...SEMESTER_MANAGE_ROLES, "dean", "hod"];
+/** Approval moves a course list to HOD review, or opens registration. */
+export const ALLOCATION_APPROVE_ROLES = ["webadmin", "dean", "hod"];
+
 export const ELECTIVE_MANAGE_ROLES = [...SEMESTER_MANAGE_ROLES, "dean"];
 export const SEATING_UPLOAD_ROLES = [...SEMESTER_MANAGE_ROLES, "dean"];
 export const ATTENDANCE_PUBLISH_ROLES = ["webadmin", "director", "dean"];

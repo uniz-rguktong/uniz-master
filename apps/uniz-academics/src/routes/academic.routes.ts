@@ -93,6 +93,7 @@ import {
   SEATING_UPLOAD_ROLES,
   SEMESTER_MANAGE_ROLES,
   SEMESTER_REVIEW_ROLES,
+  ALLOCATION_APPROVE_ROLES,
 } from "../utils/route-access";
 
 const router = Router();
@@ -179,12 +180,12 @@ router.post("/semester/:id/elective-groups", requireRoles(ELECTIVE_MANAGE_ROLES)
 router.delete("/semester/elective-groups/:groupId", requireRoles(ELECTIVE_MANAGE_ROLES), deleteElectiveGroup);
 router.delete("/semester/:id", requireRoles(SEMESTER_MANAGE_ROLES), deleteSemester);
 
-router.get("/dean/review/:branch", getDeanAllocations);
-router.post("/dean/allocation", createAllocation);
+router.get("/dean/review/:branch", requireStaff, getDeanAllocations);
+router.post("/dean/allocation", requireRoles(SEMESTER_REVIEW_ROLES), createAllocation);
 router.put("/dean/allocation/:id", updateAllocation);
 router.put("/allocation/:id", updateAllocation);
-router.post("/dean/approve", approveBranchAllocation);
-router.delete("/dean/allocation/:id", deleteAllocation);
+router.post("/dean/approve", requireRoles(ALLOCATION_APPROVE_ROLES), approveBranchAllocation);
+router.delete("/dean/allocation/:id", requireRoles(SEMESTER_REVIEW_ROLES), deleteAllocation);
 
 router.get("/student/available", getAvailableSubjects);
 router.post("/student/register", registerSubjects);
