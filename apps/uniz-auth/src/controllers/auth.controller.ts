@@ -70,6 +70,11 @@ async function clearCredentialCache(id: string, username?: string) {
   }
 }
 
+function stripMailboxPrefix(value: string): string {
+  const match = /^r([a-z]\d+)$/i.exec(value);
+  return match ? match[1] : value;
+}
+
 /**
  * Login accepts the credential username, username@rguktong.ac.in, and the
  * stored real mailbox. It does not keep a separate alias for a retired username.
@@ -82,6 +87,16 @@ async function findCredentialByIdentifier(identifier: string) {
     where: { username: { equals: trimmed, mode: "insensitive" } },
   });
   if (direct) return direct;
+
+  // Some students were issued a mailbox with a leading "r" (ro201051 for
+  // O201051). No credential username starts with r + letter + digits.
+  const bare = stripMailboxPrefix(trimmed);
+  if (bare !== trimmed) {
+    const byBare = await prisma.authCredential.findFirst({
+      where: { username: { equals: bare, mode: "insensitive" } },
+    });
+    if (byBare) return byBare;
+  }
   if (!trimmed.includes("@")) return null;
 
   const lower = trimmed.toLowerCase();
@@ -90,7 +105,11 @@ async function findCredentialByIdentifier(identifier: string) {
   const domain = lower.slice(at + 1);
   if (domain === CAMPUS_MAIL_DOMAIN && local) {
     const byLocal = await prisma.authCredential.findFirst({
-      where: { username: { equals: local, mode: "insensitive" } },
+      where: {
+        OR: [local, stripMailboxPrefix(local)].map((name) => ({
+          username: { equals: name, mode: "insensitive" as const },
+        })),
+      },
     });
     if (byLocal) return byLocal;
   }

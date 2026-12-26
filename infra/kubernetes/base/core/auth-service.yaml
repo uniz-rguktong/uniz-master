@@ -81,9 +81,9 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: uniz-auth-service
-  # bcrypt is CPU-heavy. Max 3 on the single 4-vCPU node, at 60% of 200m.
+  # bcrypt is CPU-heavy. Max 5 on the single 4-vCPU node (peaked at 3 on the first-login spike with the node at 10% CPU), at 60% of 200m.
   minReplicas: 1
-  maxReplicas: 3
+  maxReplicas: 5
   metrics:
     - type: Resource
       resource:
