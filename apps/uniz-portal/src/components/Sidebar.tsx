@@ -56,6 +56,7 @@ const SeatingArrangement = lazy(
 const HelpSupport = lazy(() => import("../pages/student/HelpSupport"));
 const Security = lazy(() => import("../pages/student/security"));
 const NotificationCenter = lazy(() => import("../pages/NotificationCenter"));
+const NoticeBoard = lazy(() => import("./NoticeBoard"));
 
 export { enableOutingsAndOutpasses } from "@/config/featureFlags";
 
@@ -72,6 +73,7 @@ interface MainContent {
     | "attendance"
     | "grievance"
     | "notifications"
+    | "notices"
     | "currentSemester"
     | "registration"
     | "seating"
@@ -269,6 +271,7 @@ export default function Sidebar({ content }: MainContent) {
     attendance: <Attendance />,
     grievance: <Grievance />,
     notifications: <NotificationCenter portal="student" />,
+    notices: <NoticeBoard maxItems={50} />,
     seating: <SeatingArrangement />,
     help: <HelpSupport />,
     error: <Error />,
@@ -276,7 +279,11 @@ export default function Sidebar({ content }: MainContent) {
 
   const pageName =
     navItems.find((item) => item.content === content)?.label ??
-    (content === "notifications" ? "Notifications" : "uniZ");
+    (content === "notifications"
+      ? "Notifications"
+      : content === "notices"
+        ? "Notices"
+        : "uniZ");
 
   const go = (href: string) => {
     setDrawerOpen(false);
