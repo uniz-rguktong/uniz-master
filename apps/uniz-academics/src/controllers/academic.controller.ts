@@ -599,10 +599,7 @@ export const getGrades = async (req: AuthenticatedRequest, res: Response) => {
 
 export const addGrades = async (req: AuthenticatedRequest, res: Response) => {
   const user = req.user;
-  if (
-    !user ||
-    !["webadmin", "dean", "director"].includes(user.role as string)
-  ) {
+  if (!user || !canWriteAcademicRecords(user.role as string)) {
     return res.status(403).json({ success: false, message: "Unauthorized" });
   }
 
@@ -692,10 +689,7 @@ export const bulkUpdateGrades = async (
   const { updates } = req.body; // Array of { studentId, subjectId, semesterId, grade }
   const user = req.user;
 
-  if (
-    !user ||
-    !["webadmin", "dean", "director"].includes(user.role as string)
-  ) {
+  if (!user || !canWriteAcademicRecords(user.role as string)) {
     return res.status(403).json({ success: false, message: "Unauthorized" });
   }
 
@@ -960,10 +954,7 @@ export const addAttendance = async (
   res: Response,
 ) => {
   const user = req.user;
-  if (
-    !user ||
-    !["webadmin", "dean", "director"].includes(user.role as string)
-  ) {
+  if (!user || !canWriteAcademicRecords(user.role as string)) {
     return res.status(403).json({ success: false, message: "Unauthorized" });
   }
   const { subjectId, records } = req.body;

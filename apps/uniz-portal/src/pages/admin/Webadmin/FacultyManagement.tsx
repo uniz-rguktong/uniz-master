@@ -70,7 +70,7 @@ import {
   adminModalDescClass,
 } from "../../../components/admin/admin-ui";
 
-const ROLES = ["coe", "swo", "dean", "ao", "OTHER"];
+const ROLES = ["coe", "swo", "dean", "ao", "results_editor", "OTHER"];
 const DEPARTMENTS = [
   "CSE",
   "ECE",

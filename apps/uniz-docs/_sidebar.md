@@ -18,6 +18,7 @@
   - [Website editor](admin/website-editor)
   - [Approvals (parked)](admin/approvals)
   - [Semester registration](admin/semester-registration)
+  - [Completed semesters](admin/completed-semesters)
   - [Academics](admin/academics)
   - [Security (parked)](admin/security)
 

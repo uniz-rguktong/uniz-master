@@ -60,6 +60,10 @@ import {
   importSemesterFromTemplate,
 } from "../controllers/registration.controller";
 import {
+  downloadCompletedSemesterTemplate,
+  importCompletedSemester,
+} from "../controllers/completed-semester.controller";
+import {
   getSeatingTemplate,
   uploadSeating,
   getStudentSeating,
@@ -137,6 +141,12 @@ router.post(
   "/semester/import",
   upload.single("file"),
   importSemesterFromTemplate,
+);
+router.get("/semester/completed/template", downloadCompletedSemesterTemplate);
+router.post(
+  "/semester/completed/import",
+  upload.single("file"),
+  importCompletedSemester,
 );
 router.patch("/semester/status/:id", updateSemesterStatus);
 router.put("/semester/status/:id", updateSemesterStatus);

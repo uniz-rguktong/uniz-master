@@ -179,3 +179,20 @@ describe("single webadmin account", () => {
     );
   });
 });
+
+describe("results_editor role", () => {
+  it("is a known admin role that never becomes webadmin", () => {
+    const shared = require("../dist/index.js");
+    assert.ok(shared.ADMIN_ROLES.includes("results_editor"));
+    assert.equal(shared.UserRole.RESULTS_EDITOR, "results_editor");
+    assert.notEqual(
+      accessRole({
+        id: "x",
+        username: "results1",
+        role: "results_editor",
+        email: "results1@rguktong.ac.in",
+      }),
+      "webadmin",
+    );
+  });
+});
