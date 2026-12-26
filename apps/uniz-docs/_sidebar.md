@@ -19,6 +19,7 @@
   - [Approvals (parked)](admin/approvals)
   - [Semester registration](admin/semester-registration)
   - [Completed semesters](admin/completed-semesters)
+  - [Faculty and staff import](admin/faculty-import)
   - [Academics](admin/academics)
   - [Security (parked)](admin/security)
 

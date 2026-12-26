@@ -8,8 +8,6 @@ import {
   Search,
   X,
   Trash2,
-  Upload,
-  Download,
   CheckSquare,
   Square,
   AlertTriangle,
@@ -23,21 +21,18 @@ import {
   Camera,
   UserPlus,
 } from "lucide-react";
-import Papa from "papaparse";
 import {
   SEARCH_FACULTY,
   CREATE_FACULTY,
   UPDATE_FACULTY,
   ADMIN_SUSPEND_FACULTY,
   BASE_URL,
-  BULK_CREATE_FACULTY,
   BULK_UPDATE_FACULTY,
   BULK_DELETE_FACULTY,
 } from "../../../api/endpoints";
 import { toast } from "@/utils/toast-ref";
 import { cn } from "@/utils/cn";
 import { formatRoleLabel } from "@/utils/displayText";
-import { FileUploader } from "../../../components/ui/FileUploader";
 import { useRecoilState } from "recoil";
 import { facultyAtom } from "../../../store/atoms";
 import {
@@ -107,6 +102,8 @@ const isWebadminRole = () => {
   return role === "webadmin" && identity === "webadmin@rguktong.ac.in";
 };
 
+import FacultyExcelImport from "./FacultyExcelImport";
+
 export default function FacultyManagement({
   deptRestrict,
 }: {
@@ -145,7 +142,6 @@ export default function FacultyManagement({
     new Set(),
   );
   const [bulkTab, setBulkTab] = useState<"add" | "update" | "delete">("add");
-  const [csvText, setCsvText] = useState("");
   const [bulkUpdateFields, setBulkUpdateFields] = useState({
     role: "",
     designation: "",
@@ -361,66 +357,6 @@ export default function FacultyManagement({
     else setSelectedUsernames(new Set(faculty.map((f) => f.Username)));
   };
 
-  /* ─── CSV template download ─── */
-  const downloadTemplate = () => {
-    const csv =
-      "username,name,email,department,designation,role,contact\njdoe,John Doe,jdoe@rguktong.ac.in,CSE,Lecturer,teacher,9876543210";
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "faculty_bulk_template.csv";
-    a.click();
-  };
-
-  /* ─── Parse CSV ─── */
-  const parseCsv = (text: string) => {
-    const lines = text.trim().split("\n").filter(Boolean);
-    if (lines.length < 2) return [];
-    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
-    return lines.slice(1).map((line) => {
-      const vals = line.split(",").map((v) => v.trim());
-      const obj: any = {};
-      headers.forEach((h, i) => {
-        obj[h] = vals[i] || "";
-      });
-      return obj;
-    });
-  };
-
-  /* ─── Bulk Add ─── */
-  const handleBulkAdd = async () => {
-    const entries = parseCsv(csvText);
-    if (!entries.length) {
-      toast.error("No valid rows to import. Check your CSV.");
-      return;
-    }
-    setBulkLoading(true);
-    setBulkResult(null);
-    try {
-      const res = await fetch(BULK_CREATE_FACULTY, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${getToken()}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ faculty: entries }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setBulkResult(data);
-        toast.success(
-          `Done: ${data.summary.created} created, ${data.summary.skipped} skipped, ${data.summary.errors} errors`,
-        );
-        fetchFaculty();
-      } else toast.error(data.message || "Bulk add failed");
-    } catch {
-      toast.error("Network error");
-    } finally {
-      setBulkLoading(false);
-    }
-  };
-
   /* ─── Bulk Update ─── */
   const handleBulkUpdate = async () => {
     if (!selectedUsernames.size) {
@@ -600,91 +536,8 @@ export default function FacultyManagement({
             ))}
           </div>
 
-          {/* ── Bulk Add ── */}
-          {bulkTab === "add" && (
-            <div className="w-full space-y-8">
-              <div className="flex items-start justify-between">
-                <div className="space-y-1">
-                  <h3 className="text-[16px] font-semibold tracking-tight text-text">
-                    Bulk Import
-                  </h3>
-                  <p className="text-[13px] text-text-2">
-                    Automated registry ingestion via protocol-aligned CSV.
-                  </p>
-                </div>
-                <button
-                  onClick={downloadTemplate}
-                  className={adminGhostButtonClass}
-                >
-                  <Download size={14} /> Download Template
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-4">
-                  <div
-                    className={cn(
-                      adminCardClass,
-                      "overflow-hidden border-dashed border-border-strong bg-surface-2/40 p-6",
-                    )}
-                  >
-                    <FileUploader
-                      onFileSelect={(file: File | null) => {
-                        if (file) {
-                          Papa.parse(file, {
-                            header: true,
-                            skipEmptyLines: true,
-                            complete: (results) => {
-                              if (results.data && results.data.length > 0) {
-                                const csv = Papa.unparse(results.data);
-                                setCsvText(csv);
-                                toast.success(
-                                  `Successfully parsed ${results.data.length} rows`,
-                                );
-                              }
-                            },
-                            error: (err) => {
-                              toast.error(
-                                "Failed to parse file: " + err.message,
-                              );
-                            },
-                          });
-                        } else {
-                          setCsvText("");
-                        }
-                      }}
-                      label="Registry Asset"
-                      description="CSV format. Default password = username@rguktong"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className={adminLabelClass}>CSV Preview</label>
-                  <textarea
-                    value={csvText}
-                    onChange={(e) => setCsvText(e.target.value)}
-                    rows={8}
-                    className="w-full px-4 py-3 bg-surface border border-border rounded-xl font-mono text-caption text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus:border-border-strong transition-[color,background-color,border-color,opacity,transform,box-shadow] resize-none"
-                    placeholder={`username,name,email,department,designation,role\nktejokiran,K Tejo Kiran,ktejokiran@rguktong.ac.in,CSE,Lecturer,teacher`}
-                  />
-                </div>
-              </div>
-
-              <button
-                onClick={handleBulkAdd}
-                disabled={bulkLoading || !csvText.trim()}
-                className={cn(adminPrimaryButtonClass, "h-12 w-full")}
-              >
-                {bulkLoading ? (
-                  <Loader2 className="animate-spin w-4 h-4" />
-                ) : (
-                  <Upload size={16} />
-                )}
-                {bulkLoading ? "Processing..." : "Run Bulk Import"}
-              </button>
-            </div>
-          )}
+          {/* ── Bulk Add (strict Excel template) ── */}
+          {bulkTab === "add" && <FacultyExcelImport onDone={() => fetchFaculty(true)} />}
 
           {/* ── Bulk Update ── */}
           {bulkTab === "update" && (

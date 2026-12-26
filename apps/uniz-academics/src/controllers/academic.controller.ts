@@ -7,6 +7,14 @@ import { invalidateStudentAcademicCaches } from "../utils/student-cache.util";
 import { ErrorCode } from "../shared/error-codes";
 import { sanitizeLog } from "@uniz/shared";
 import { canWriteAcademicRecords } from "../utils/academic-write-access";
+import {
+  ATTENDANCE_TEMPLATE_HEADERS,
+  GRADES_TEMPLATE_HEADERS,
+  LegacyTemplateKind,
+  addTemplateMarker,
+  checkTemplate,
+  checkUploadExtension,
+} from "../utils/strict-template.util";
 
 const GATEWAY_URL = (
   (process.env.DOCKER_ENV === "true"
@@ -1939,9 +1947,11 @@ const generateExcel = async (
   headers: string[][],
   filename: string,
   res: Response,
+  kind?: LegacyTemplateKind,
 ) => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Template");
+  if (kind) addTemplateMarker(workbook, kind);
 
   headers.forEach((row) => {
     worksheet.addRow(row);
@@ -1983,20 +1993,7 @@ export const getGradesTemplate = async (
   const token = req.headers.authorization;
   try {
     let students: any[] = [];
-    const headers: any[][] = [
-      [
-        "Student ID",
-        "Student Name",
-        "Internal Code",
-        "Academic Code",
-        "Subject Name",
-        "Subject Name Override", // Added
-        "Semester ID",
-        "Grade (EX, A, B, C, D, E, R)",
-        "Pass Date", // Added
-        "Is Remedial", // Added
-      ],
-    ];
+    const headers: any[][] = [[...GRADES_TEMPLATE_HEADERS]];
 
     const subjectCodeStr = String(subjectCode || "").toUpperCase();
     const isAllSubjects = !subjectCode || subjectCodeStr === "ALL";
@@ -2122,7 +2119,12 @@ export const getGradesTemplate = async (
     });
 
     console.log("[Academics] Final Template Rows: %s", headers.length - 1);
-    return generateExcel(headers, `Grades_Template_${year}_${branch}`, res);
+    return generateExcel(
+      headers,
+      `Grades_Template_${year}_${branch}`,
+      res,
+      "GRADES",
+    );
   } catch (e: any) {
     console.error(
       "[Academics] Grades Template Error: %s",
@@ -2167,8 +2169,24 @@ export const uploadGrades = async (req: any, res: Response) => {
     return res.status(400).json({ message: "Excel file required" });
 
   try {
+    const extensionErrors = checkUploadExtension(req.file.originalname, "GRADES");
+    if (extensionErrors.length > 0) {
+      return res.status(400).json(uploadRejected(extensionErrors));
+    }
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(req.file.buffer);
+    try {
+      await workbook.xlsx.load(req.file.buffer);
+    } catch {
+      return res.status(400).json(
+        uploadRejected([
+          { message: "This is not a readable .xlsx workbook. Download the template and fill it in Excel." },
+        ]),
+      );
+    }
+    const templateErrors = checkTemplate(workbook, "GRADES");
+    if (templateErrors.length > 0) {
+      return res.status(400).json(uploadRejected(templateErrors));
+    }
     const worksheet = workbook.getWorksheet(1);
     console.log("[Academics] Worksheets found: %s", workbook.worksheets.length);
     if (!worksheet) {
@@ -2339,20 +2357,7 @@ export const getAttendanceTemplate = async (
   const token = req.headers.authorization;
 
   try {
-    const headers: any[][] = [
-      [
-        "Student ID",
-        "Student Name",
-        "Internal Code",
-        "Academic Code",
-        "Subject Name",
-        "Subject Name Override", // Added
-        "Semester ID",
-        "Total Classes Occurred",
-        "Total Classes Attended",
-        "Batch", // Added
-      ],
-    ];
+    const headers: any[][] = [[...ATTENDANCE_TEMPLATE_HEADERS]];
 
     console.log(
       "[Academics] Attendance Template: branch=%s, year=%s, semesterId=%s, batch=%s",
@@ -2444,7 +2449,12 @@ export const getAttendanceTemplate = async (
       });
     });
 
-    return generateExcel(headers, `Attendance_Template_${year}_${branch}`, res);
+    return generateExcel(
+      headers,
+      `Attendance_Template_${year}_${branch}`,
+      res,
+      "ATTENDANCE",
+    );
   } catch (e: any) {
     console.error(
       "[Academics] Attendance Template Error: %s",
@@ -2472,8 +2482,24 @@ export const uploadAttendance = async (req: any, res: Response) => {
     return res.status(400).json({ message: "Excel file required" });
 
   try {
+    const extensionErrors = checkUploadExtension(req.file.originalname, "ATTENDANCE");
+    if (extensionErrors.length > 0) {
+      return res.status(400).json(uploadRejected(extensionErrors));
+    }
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(req.file.buffer);
+    try {
+      await workbook.xlsx.load(req.file.buffer);
+    } catch {
+      return res.status(400).json(
+        uploadRejected([
+          { message: "This is not a readable .xlsx workbook. Download the template and fill it in Excel." },
+        ]),
+      );
+    }
+    const templateErrors = checkTemplate(workbook, "ATTENDANCE");
+    if (templateErrors.length > 0) {
+      return res.status(400).json(uploadRejected(templateErrors));
+    }
     const worksheet = workbook.getWorksheet(1);
     if (!worksheet) return res.status(400).json({ message: "Empty file" });
 

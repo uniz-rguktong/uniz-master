@@ -196,7 +196,7 @@ export default function AddStudents() {
           <input
             id="fileInput"
             type="file"
-            accept=".csv,.xlsx,.xls"
+            accept=".xlsx"
             onChange={(e) => e.target.files && handleFile(e.target.files[0])}
             className="hidden"
           />
@@ -209,7 +209,7 @@ export default function AddStudents() {
             </div>
             <div>
               <p className="text-h3 text-text">Click to upload spreadsheet</p>
-              <p className="mt-1 text-dense text-text-2">Supports .xlsx, .xls, .csv</p>
+              <p className="mt-1 text-dense text-text-2">Only the .xlsx student template is accepted</p>
             </div>
           </label>
           {error && (
