@@ -19,7 +19,7 @@ import {
 } from "../utils/student-upload-validation.util";
 import { processNextStudentBatch } from "../services/bulk-worker.service";
 import { resolveHodBranch } from "../utils/hod.util";
-import { canExportStudents } from "../utils/staff-access";
+import { canExportStudents, canReadStaffBatches } from "../utils/staff-access";
 
 const AUTH_SERVICE_URL =
   process.env.AUTH_SERVICE_URL || "http://localhost:3001";
@@ -475,6 +475,9 @@ export const getUploadHistory = async (
   req: AuthenticatedRequest,
   res: Response,
 ) => {
+  if (!canReadStaffBatches(req.user)) {
+    return res.status(403).json({ success: false, message: "Access denied" });
+  }
   try {
     const history = await prisma.uploadHistory.findMany({
       orderBy: { createdAt: "desc" },

@@ -15,6 +15,7 @@ import {
 } from "@uniz/shared";
 import {
   canReadStaffBatches,
+  staffChangeBlocked,
   webadminTargetBlocked,
 } from "../utils/staff-access";
 import {
@@ -1218,6 +1219,17 @@ export const getAdminProfile = async (
   }
 };
 
+/** A student or admin account already signs in with this name. */
+async function usernameTaken(username: string): Promise<boolean> {
+  if (username.toLowerCase() === "webadmin") return true;
+  const where = { username: { equals: username, mode: "insensitive" as const } };
+  const [student, admin] = await Promise.all([
+    prisma.studentProfile.findFirst({ where, select: { username: true } }),
+    prisma.adminProfile.findFirst({ where, select: { username: true } }),
+  ]);
+  return Boolean(student || admin);
+}
+
 export const createFacultyProfile = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -1239,7 +1251,23 @@ export const createFacultyProfile = async (
       .json({ code: ErrorCode.AUTH_FORBIDDEN, message: "Access denied" });
   }
 
+  const blocked = staffChangeBlocked(user, null, {
+    role: req.body.role || "teacher",
+    department,
+  });
+  if (blocked) {
+    return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN, message: blocked });
+  }
+
   try {
+    // Signup updates the role of an existing login, so the name must be unused.
+    if (await usernameTaken(username)) {
+      return res.status(409).json({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: "That username already belongs to another account.",
+      });
+    }
+
     const profile = await prisma.facultyProfile.create({
       data: {
         id: randomUUID(),
@@ -1731,6 +1759,11 @@ export const updateFacultyProfile = async (
       });
     }
 
+    const blocked = staffChangeBlocked(user, existingProfile, updates);
+    if (blocked) {
+      return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN, message: blocked });
+    }
+
     const targetUsername = (
       updates.username || existingProfile.username
     ).toLowerCase();
@@ -1872,6 +1905,11 @@ export const deleteFacultyProfile = async (
 
     if (!target) {
       return res.status(404).json({ message: "Staff profile not found" });
+    }
+
+    const blocked = staffChangeBlocked(user, target!);
+    if (blocked) {
+      return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN, message: blocked });
     }
 
     if (profileType === "FACULTY") {
@@ -2411,6 +2449,15 @@ export const bulkCreateFaculty = async (
         continue;
       }
       const staffRole = entry.role || "teacher";
+      const blocked = staffChangeBlocked(user, null, { role: staffRole });
+      if (blocked || (await usernameTaken(username))) {
+        results.push({
+          username,
+          status: "error",
+          reason: blocked || "That username already belongs to another account.",
+        });
+        continue;
+      }
       await prisma.facultyProfile.create({
         data: {
           id: randomUUID(),
@@ -2500,6 +2547,15 @@ export const bulkUpdateFaculty = async (
 
       if (!existing) {
         results.push({ username: rawUsername, status: "not_found" });
+        continue;
+      }
+
+      const blocked = staffChangeBlocked(user, existing, {
+        role: upd.role,
+        department: upd.department,
+      });
+      if (blocked) {
+        results.push({ username: rawUsername, status: "error", reason: blocked });
         continue;
       }
 
@@ -2641,6 +2697,12 @@ export const bulkDeleteFaculty = async (
 
       if (!existing) {
         results.push({ username, status: "not_found" });
+        continue;
+      }
+
+      const blocked = staffChangeBlocked(user, existing);
+      if (blocked) {
+        results.push({ username, status: "error", reason: blocked });
         continue;
       }
 

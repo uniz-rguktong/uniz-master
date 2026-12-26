@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import prisma from "../utils/prisma.util";
 import { redis } from "../utils/redis.util";
 import { routerRateLimiter } from "../middlewares/router-limiter";
+import { requireStaff } from "../middlewares/role.middleware";
 
 const router = Router();
 router.use(routerRateLimiter);
@@ -112,7 +113,7 @@ async function aggregateAcademics(
  * Returns role-tailored academic KPIs aggregated from the Prisma DB.
  * Roles: dean, hod, webadmin, coe, director, swo, caretaker, warden
  */
-router.get("/admin-summary", async (req: AuthenticatedRequest, res) => {
+router.get("/admin-summary", requireStaff, async (req: AuthenticatedRequest, res) => {
   try {
     const role = ((req.query.role as string) || "webadmin").toLowerCase();
     const department = (req.query.department as string) || undefined;

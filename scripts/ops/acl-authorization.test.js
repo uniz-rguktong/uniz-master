@@ -126,3 +126,19 @@ describe("routes that only proved the caller was signed in", () => {
     assert.equal(routes.includes("const { username, subscription }"), false);
   });
 });
+
+describe("course allocation and analytics authorization", () => {
+  it("needs a staff role", () => {
+    const routes = read("apps/uniz-academics/src/routes/academic.routes.ts");
+    for (const route of [
+      'post("/dean/allocation", requireRoles(',
+      'post("/dean/approve", requireRoles(',
+      'delete("/dean/allocation/:id", requireRoles(',
+      'get("/dean/review/:branch", requireStaff',
+    ]) {
+      assert.ok(routes.includes(route), route);
+    }
+    const analytics = read("apps/uniz-academics/src/routes/analytics.routes.ts");
+    assert.ok(analytics.includes('get("/admin-summary", requireStaff'));
+  });
+});

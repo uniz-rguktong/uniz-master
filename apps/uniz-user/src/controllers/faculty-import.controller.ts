@@ -12,6 +12,7 @@ import {
   planSummary,
   validateFaculty,
 } from "../services/faculty-import.service";
+import { staffChangeBlocked } from "../utils/staff-access";
 
 const GATEWAY_URL = (
   (process.env.DOCKER_ENV === "true"
@@ -130,6 +131,10 @@ async function prepare(req: AuthenticatedRequest): Promise<Prepared> {
     emails: new Map(emailOwners.map((r) => [r.email.toLowerCase(), r.username.toLowerCase()])),
     studentUsernames: new Set(students.map((s) => s.username.toLowerCase())),
   });
+  for (const r of plan.create) {
+    const blocked = staffChangeBlocked(req.user, null, { role: r.role });
+    if (blocked) errors.push({ sheet: "Faculty", row: r.row, message: `${r.username}: ${blocked}` });
+  }
   return { ok: true, plan, warnings, errors };
 }
 
