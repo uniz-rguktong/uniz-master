@@ -33,7 +33,7 @@ import {
 } from "../utils/password.util";
 import { ErrorCode } from "../shared/error-codes";
 import { sanitizeLog } from "@uniz/shared";
-import { UserRole, ADMIN_ROLES } from "../shared/roles.enum";
+import { UserRole } from "../shared/roles.enum";
 import {
   accessRole,
   institutionalEmail,
@@ -48,6 +48,17 @@ import {
 } from "../utils/department.util";
 import { startLoginSession } from "../utils/session.util";
 import { loginResponsePayload } from "../utils/login-response.util";
+
+/** A dean or director may manage other accounts, never the webadmin's. */
+function isWebadminLockedFrom(
+  requester: { role?: string },
+  targetUsername: string,
+): boolean {
+  return (
+    targetUsername.trim().toLowerCase() === "webadmin" &&
+    requester.role !== UserRole.WEBADMIN
+  );
+}
 
 const CAMPUS_MAIL_DOMAIN = "rguktong.ac.in";
 
@@ -779,10 +790,12 @@ export const toggleSuspension = async (
   const { username, suspended } = req.body;
   const requester = req.user;
 
+  // Same roles as the user service's suspend route, which calls in as internal.
+  const suspendRoles = [UserRole.WEBADMIN, UserRole.DEAN, UserRole.DIRECTOR];
   if (
     !requester ||
     (requester.id !== "internal" &&
-      !ADMIN_ROLES.includes(String(requester.role)))
+      !suspendRoles.includes(requester.role as UserRole))
   ) {
     return res.status(403).json({
       code: ErrorCode.AUTH_FORBIDDEN,
@@ -799,6 +812,13 @@ export const toggleSuspension = async (
       return res.status(404).json({
         code: ErrorCode.RESOURCE_NOT_FOUND,
         message: "User not found",
+      });
+    }
+
+    if (isWebadminLockedFrom(requester, targetUser.username)) {
+      return res.status(403).json({
+        code: ErrorCode.AUTH_FORBIDDEN,
+        message: "Only webadmin can change the webadmin account",
       });
     }
 
@@ -1061,6 +1081,13 @@ export const globalAdminResetPassword = async (
       return res.status(404).json({
         code: ErrorCode.RESOURCE_NOT_FOUND,
         message: "User not found in authentication registry.",
+      });
+    }
+
+    if (isWebadminLockedFrom(requester, targetUser.username)) {
+      return res.status(403).json({
+        code: ErrorCode.AUTH_FORBIDDEN,
+        message: "Only webadmin can change the webadmin account",
       });
     }
 
