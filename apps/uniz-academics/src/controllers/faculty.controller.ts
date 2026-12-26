@@ -1,6 +1,11 @@
 import { Request, Response } from "express";
 import { webadminAssignmentRejection } from "@uniz/shared";
 import prisma from "../utils/prisma.util";
+import {
+  FACULTY_ADMIN_ROLES,
+  canEditFacultyEntry,
+  hasRole,
+} from "../utils/route-access";
 
 // Get all faculty
 export const getFaculties = async (req: Request, res: Response) => {
@@ -89,15 +94,16 @@ export const updateFaculty = async (req: any, res: Response) => {
     );
     if (grantError) return res.status(403).json({ error: grantError });
 
-    // NOTE: authorization for this update is intentionally disabled — the
-    // ownership/role check below is currently a no-op. Left as-is to preserve
-    // existing behavior; re-enable the 403 if faculty edits must be restricted.
+    if (!canEditFacultyEntry(user, existing.email)) {
+      return res.status(403).json({ error: "Permission denied" });
+    }
+    // Editing your own entry must not change your role.
     if (
-      user.role !== "webadmin" &&
-      user.role !== "hod" &&
-      user.username.toLowerCase() !== existing.email.split("@")[0].toLowerCase()
+      role !== undefined &&
+      role !== existing.role &&
+      !hasRole(user.role, FACULTY_ADMIN_ROLES)
     ) {
-      // return res.status(403).json({ error: "Permission denied" });
+      return res.status(403).json({ error: "Permission denied" });
     }
 
     const faculty = await prisma.faculty.update({

@@ -1,7 +1,12 @@
 import { Router, Request, Response } from "express";
 import axios from "axios";
 import prisma from "../utils/prisma.util";
-import { requireAuth, requireAdmin } from "../middlewares/auth.middleware";
+import {
+  requireAuth,
+  requireAdmin,
+  requireInternal,
+  AuthenticatedRequest,
+} from "../middlewares/auth.middleware";
 import { sendWebPush } from "../services/push.service";
 import { enqueueNotificationJob } from "../utils/queue.util";
 import { routerRateLimiter } from "../middlewares/router-limiter";
@@ -14,7 +19,9 @@ router.use(routerRateLimiter);
 
 router.post("/subscribe", requireAuth, async (req: Request, res: Response) => {
   try {
-    const { username, subscription } = req.body;
+    // A device is only ever registered to the signed-in account.
+    const username = (req as AuthenticatedRequest).user?.username;
+    const { subscription } = req.body;
     if (!username || !subscription) {
       return res
         .status(400)
@@ -43,7 +50,7 @@ router.post("/subscribe", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.post("/internal/push", requireAuth, async (req, res) => {
+router.post("/internal/push", requireInternal, async (req, res) => {
   try {
     const { username, title, body, type } = req.body;
     if (!username || !title || !body) {
@@ -68,7 +75,7 @@ router.post("/internal/push", requireAuth, async (req, res) => {
 
 router.delete(
   "/internal/subscriptions/:username",
-  requireAuth,
+  requireInternal,
   async (req, res) => {
     try {
       const username = String(req.params.username || "").toLowerCase();

@@ -13,7 +13,10 @@ import {
   sanitizeLog,
   webadminAssignmentRejection,
 } from "@uniz/shared";
-import { canReadStaffBatches } from "../utils/staff-access";
+import {
+  canReadStaffBatches,
+  webadminTargetBlocked,
+} from "../utils/staff-access";
 import {
   normalizeEmail,
   planProfilePatch,
@@ -1312,7 +1315,6 @@ export const updateStudentPresence = async (
     UserRole.CARETAKER_MALE,
     UserRole.CARETAKER_FEMALE,
     UserRole.SECURITY,
-    UserRole.STUDENT, // Allow student to set their own pending status? Actually no, let the outpass service do it via its token or internal secret. For now, outpass service calls this with the student's token which passes auth middleware.
   ];
 
   if (
@@ -1504,6 +1506,13 @@ export const toggleUserSuspension = async (
     return res
       .status(403)
       .json({ code: ErrorCode.AUTH_FORBIDDEN, message: "Access denied" });
+  }
+
+  if (webadminTargetBlocked(user, targetUsername)) {
+    return res.status(403).json({
+      code: ErrorCode.AUTH_FORBIDDEN,
+      message: "Only webadmin can change the webadmin account",
+    });
   }
 
   if (suspended === undefined) {

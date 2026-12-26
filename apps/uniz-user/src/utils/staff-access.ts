@@ -23,6 +23,25 @@ export function canReadStaffBatches(user: RoleUser | undefined): boolean {
   return resolveEffectiveRole(user) !== "student";
 }
 
+/** The roles whose portal pages offer the student export. */
+const STUDENT_EXPORT_ROLES = ["webadmin", "coe", "director", "dean", "hod"];
+
+export function canExportStudents(user: RoleUser | undefined): boolean {
+  if (!user) return false;
+  return STUDENT_EXPORT_ROLES.includes(resolveEffectiveRole(user));
+}
+
+/** Only the webadmin may suspend or otherwise lock the webadmin account. */
+export function webadminTargetBlocked(
+  requester: RoleUser | undefined,
+  targetUsername: string,
+): boolean {
+  return (
+    String(targetUsername || "").trim().toLowerCase() === "webadmin" &&
+    !isWebadmin(requester)
+  );
+}
+
 export function isDirectoryWebadmin(user: RoleUser | undefined): boolean {
   return isWebadmin(user);
 }
