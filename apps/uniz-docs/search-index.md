@@ -21,6 +21,7 @@ Use the local VitePress search (**Ctrl/Cmd + K**) with the keywords below. Every
 | Database browser | dbadmin, /api/v1/dbadmin, webadmin SQL | [Database](/admin/database) |
 | Admin operator handbook | onboarding, subjects, registration, grades, results, database repair | [Operator handbook](/admin/operator-handbook) |
 | Completed semesters | past semester, backfill, results workbook, remedial attempts, Excel import | [Completed semesters](/admin/completed-semesters) |
+| Faculty and staff import | add faculty, staff accounts, bulk add, Excel, hod, results_editor | [Faculty and staff import](/admin/faculty-import) |
 | Roles screen | role_mgmt, permission matrix, dean, director | [Roles screen](/admin/roles-directory) |
 | Website editor | rguktong.in preview, publish, discard | [Website editor](/admin/website-editor) |
 | Email layout | wordmark, otp template, plain_notice, suppressed | [Notifications](/services/notifications), [Mail](/api/comms/mail) |

@@ -384,7 +384,7 @@ export default function UploadSection({ type }: { type: UploadType }) {
             File
           </h2>
         <ul className="mb-6 space-y-2 text-dense text-text-2">
-          <li>Accepted files: .xlsx, .xls, .csv</li>
+          <li>Accepted file: .xlsx, from the template you download here. Other files are rejected.</li>
           <li>One row per student record</li>
           <li>Download the template so the columns match the importer</li>
         </ul>

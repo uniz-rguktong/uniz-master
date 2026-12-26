@@ -36,6 +36,7 @@ A username equal to `webadmin@rguktong.ac.in` is not that account. Any other cre
 
 ## Guides
 
+- [Faculty and staff import](/admin/faculty-import)
 - [Student](/students/login)
 - [Faculty grades](/faculty/grades) and [attendance](/faculty/attendance)
 - [HOD / semester registration](/admin/semester-registration)

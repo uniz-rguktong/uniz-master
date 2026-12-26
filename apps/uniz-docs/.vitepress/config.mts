@@ -150,6 +150,7 @@ export default defineConfig({
             { text: 'Approvals (parked)', link: '/admin/approvals' },
             { text: 'Semester registration', link: '/admin/semester-registration' },
             { text: 'Completed semesters', link: '/admin/completed-semesters' },
+            { text: 'Faculty and staff import', link: '/admin/faculty-import' },
             { text: 'Academics', link: '/admin/academics' },
             { text: 'Security (parked)', link: '/admin/security' },
           ],

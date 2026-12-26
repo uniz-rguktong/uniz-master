@@ -48,6 +48,10 @@ import {
   updateAdminRolePermissions,
 } from "../controllers/admin-directory.controller";
 
+import {
+  downloadFacultyTemplate,
+  importFacultyWorkbook,
+} from "../controllers/faculty-import.controller";
 import multer from "multer";
 
 const upload = multer({ storage: multer.memoryStorage() });
@@ -327,6 +331,13 @@ router.post(
   createFacultyProfile,
 );
 router.post("/faculty/search", authMiddleware, searchFaculty);
+router.get("/admin/faculty/template", authMiddleware, downloadFacultyTemplate);
+router.post(
+  "/admin/faculty/import",
+  authMiddleware,
+  upload.single("file"),
+  importFacultyWorkbook,
+);
 router.post("/admin/faculty/bulk-create", authMiddleware, bulkCreateFaculty);
 router.put("/admin/faculty/bulk-update", authMiddleware, bulkUpdateFaculty);
 router.delete("/admin/faculty/bulk-delete", authMiddleware, bulkDeleteFaculty);

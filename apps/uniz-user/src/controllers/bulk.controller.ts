@@ -1,3 +1,9 @@
+import {
+  STUDENT_TEMPLATE_HEADERS,
+  addStudentTemplateMarker,
+  checkStudentTemplate,
+  checkStudentUploadExtension,
+} from "../utils/strict-template.util";
 import { Response } from "express";
 import { prisma } from "../utils/prisma";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
@@ -22,9 +28,11 @@ const generateExcel = async (
   headers: string[][],
   filename: string,
   res: Response,
+  studentTemplate = false,
 ) => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Template");
+  if (studentTemplate) addStudentTemplateMarker(workbook);
 
   headers.forEach((row) => {
     worksheet.addRow(row);
@@ -61,36 +69,9 @@ export const getStudentsTemplate = async (
   req: AuthenticatedRequest,
   res: Response,
 ) => {
-  // Columns: Student ID, Name, Email, Gender (M/F), Branch, Year, Section, Phone
-  const headers = [
-    [
-      "Student ID",
-      "Name",
-      "Email",
-      "Gender",
-      "Branch",
-      "Year",
-      "Section",
-      "Batch",
-      "Room No", // Added
-      "Is In Campus", // Added (Status)
-      "Phone",
-    ],
-    [
-      "s240001",
-      "Example Student",
-      "s240001@rguktong.ac.in",
-      "Male",
-      "N/A",
-      "E1",
-      "A",
-      "S24",
-      "C-101",
-      "YES",
-      "9876543210",
-    ],
-  ];
-  return generateExcel(headers, "Student_Upload_Template", res);
+  // One header row, no sample data: leftover example rows must never be imported.
+  const headers = [[...STUDENT_TEMPLATE_HEADERS]];
+  return generateExcel(headers, "Student_Upload_Template", res, true);
 };
 
 export const getUploadProgress = async (
@@ -152,10 +133,29 @@ export const uploadStudents = async (req: any, res: Response) => {
       .status(400)
       .json({ success: false, message: "Excel file required" });
 
+  const extensionIssues = checkStudentUploadExtension(req.file.originalname);
+  if (extensionIssues.length > 0) {
+    return res.status(400).json(studentUploadRejected(extensionIssues as any));
+  }
+
   try {
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(req.file.buffer);
-    const worksheet = workbook.getWorksheet(1);
+    try {
+      await workbook.xlsx.load(req.file.buffer);
+    } catch {
+      return res.status(400).json(
+        studentUploadRejected([
+          { message: "This is not a readable .xlsx workbook. Download the template and fill it in Excel." },
+        ] as any),
+      );
+    }
+    const templateIssues = checkStudentTemplate(workbook);
+    if (templateIssues.length > 0) {
+      return res.status(400).json(studentUploadRejected(templateIssues as any));
+    }
+    const worksheet = workbook.worksheets.find(
+      (w) => w.state !== "veryHidden" && w.state !== "hidden",
+    );
 
     if (!worksheet)
       return res.status(400).json({ success: false, message: "Empty file" });

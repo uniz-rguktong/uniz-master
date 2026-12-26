@@ -3,6 +3,11 @@ title: "Academic Management"
 description: "How deans, directors, and webadmins manage grades, semesters, student records, and banners in uniZ."
 ---
 
+::: tip Strict templates
+Grades, attendance and student uploads accept **only** the template downloaded from the portal. Each template carries a hidden identity sheet and an exact header row. A CSV or `.xls` file, a workbook without the marker, an older template, or a file with renamed, reordered, added or removed columns is rejected before any row is read, and nothing is saved. Download a fresh template if you see "This is not the UniZ ... template". For a whole finished semester use [Completed semesters](/admin/completed-semesters); for staff use [Faculty import](/admin/faculty-import).
+:::
+
+
 The academic management section covers batch grades, bulk updates, student cohorts, and homepage banners. Dean, director, and the canonical webadmin account use these tools. The webadmin role is only username `webadmin` with mailbox `webadmin@rguktong.ac.in`. Any other account that still stores the role string is treated as faculty. See [Webadmin workspace](/admin/webadmin).
 
 For a step-by-step guide covering student onboarding, subjects, registration, grades/results, and safe database repairs, start with the [UniZ operator handbook](/admin/operator-handbook).

@@ -86,7 +86,7 @@ export default function AddGrades() {
 
       <Panel title="Upload sheet">
         <ul className="mb-6 space-y-2 text-dense text-text-2">
-          <li>Accepted files: .xlsx, .xls, .csv</li>
+          <li>Accepted file: .xlsx, from the template you download here. Other files are rejected.</li>
           <li>One row per student grade</li>
           <li>Use the template so the column order matches the importer</li>
         </ul>
@@ -96,7 +96,7 @@ export default function AddGrades() {
             <input
               id="fileInput"
               type="file"
-              accept=".csv,.xlsx,.xls"
+              accept=".xlsx"
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) handleFile(f);
