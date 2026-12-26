@@ -61,6 +61,10 @@ jobs:
   plan-build:
     name: Plan GHCR image builds
     needs: ci
+    # No staging stack is provisioned (the `staging` environment has no
+    # variables), so staging pushes only run the compile gate above. Restore
+    # `|| github.ref == 'refs/heads/staging'` once the staging env is set up.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
     env:
