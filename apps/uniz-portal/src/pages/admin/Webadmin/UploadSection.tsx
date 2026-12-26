@@ -12,6 +12,7 @@ import {
 } from "../../../api/endpoints";
 import { toast } from "@/utils/toast-ref";
 import { apiClient, downloadFile } from "../../../api/apiClient";
+import { isSubjectForYear } from "../../../utils/subjectFilter";
 import { FileUploader } from "../../../components/ui/FileUploader";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -52,6 +53,8 @@ export default function UploadSection({ type }: { type: UploadType }) {
   // Fetch subjects whenever branch or semester changes (only for grades upload)
   useEffect(() => {
     if (type !== "grades") return;
+    // A slower reply for earlier filters must not replace the current list.
+    let stale = false;
     const fetchSubjects = async () => {
       setSubjectsLoading(true);
       setSubjectCode(""); // reset selection on criteria change
@@ -61,16 +64,15 @@ export default function UploadSection({ type }: { type: UploadType }) {
           localStorage.getItem("faculty_token") ||
           ""
         ).replace(/"/g, "");
-        const url = `${GET_SUBJECTS}?department=${branch}&semester=${encodeURIComponent(semester)}&limit=100`;
+        const url = `${GET_SUBJECTS}?department=${branch}&semester=${encodeURIComponent(semester)}&limit=500`;
         const res = await fetch(url, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
+        if (stale) return;
         if (data.success && data.subjects) {
-          // Year is encoded in the subject code (e.g. CSE-E2-SEM-1-01)
-          // Filter client-side by checking if the code contains the selected year
           const filtered = data.subjects.filter((s: any) =>
-            s.code.toUpperCase().includes(`-${year}-`),
+            isSubjectForYear(s, year),
           );
           setSubjects(
             filtered.map((s: any) => ({ code: s.code, name: s.name })),
@@ -79,13 +81,16 @@ export default function UploadSection({ type }: { type: UploadType }) {
           setSubjects([]);
         }
       } catch {
-        setSubjects([]);
+        if (!stale) setSubjects([]);
       } finally {
-        setSubjectsLoading(false);
+        if (!stale) setSubjectsLoading(false);
       }
     };
     fetchSubjects();
-  }, [branch, semester, type]);
+    return () => {
+      stale = true;
+    };
+  }, [branch, year, semester, type]);
 
   useEffect(() => {
     const fetchBatches = async () => {

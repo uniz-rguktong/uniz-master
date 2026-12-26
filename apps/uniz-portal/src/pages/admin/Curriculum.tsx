@@ -10,6 +10,7 @@ import {
   Trash2,
   Edit,
   Loader2,
+  FileUp,
   ChevronRight,
   ChevronLeft,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import {
   adminSelectClass,
 } from "../../components/admin/admin-ui";
 import { SubjectCode } from "../../components/admin/SubjectCode";
+import SubjectImportDialog from "./Webadmin/SubjectImportDialog";
 import { cn } from "../../utils/cn";
 
 interface Subject {
@@ -62,6 +64,7 @@ export default function CurriculumManager() {
   const [totalRecords, setTotalRecords] = useState(0);
 
   // Modal state
+  const [showImport, setShowImport] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
 
@@ -225,14 +228,25 @@ export default function CurriculumManager() {
 
   return (
     <div className={cn(adminPageWrapClass, "animate-in fade-in duration-700")}>
+      <SubjectImportDialog
+        open={showImport}
+        onOpenChange={setShowImport}
+        onDone={fetchSubjects}
+      />
+
       {/* Header Area */}
       <PageHeader
         title="Academic subjects"
         meta={`Subjects by department and semester (${totalRecords}).`}
         action={
-          <Button type="button" onClick={() => handleOpenModal()}>
-            <Plus size={16} /> New subject
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" variant="outline" onClick={() => setShowImport(true)}>
+              <FileUp size={16} /> Import from Excel
+            </Button>
+            <Button type="button" onClick={() => handleOpenModal()}>
+              <Plus size={16} /> New subject
+            </Button>
+          </div>
         }
       />
 
