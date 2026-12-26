@@ -143,6 +143,7 @@ export const ADMIN_SUSPEND_FACULTY = (username: string) =>
   `${BASE_URL}/profile/admin/faculty/${username}/suspend`;
 export const BULK_CREATE_FACULTY = `${BASE_URL}/profile/admin/faculty/bulk-create`;
 export const FACULTY_TEMPLATE = `${BASE_URL}/profile/admin/faculty/template`;
+export const FACULTY_CHECK = `${BASE_URL}/profile/admin/faculty/check`;
 export const FACULTY_IMPORT = `${BASE_URL}/profile/admin/faculty/import`;
 export const BULK_UPDATE_FACULTY = `${BASE_URL}/profile/admin/faculty/bulk-update`;
 export const BULK_DELETE_FACULTY = `${BASE_URL}/profile/admin/faculty/bulk-delete`;

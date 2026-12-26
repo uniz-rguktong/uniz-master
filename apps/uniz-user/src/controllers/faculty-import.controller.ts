@@ -82,73 +82,107 @@ async function createLogin(row: FacultyRow): Promise<string | null> {
   }
 }
 
-/** POST /profile/admin/faculty/import (multipart: file, dryRun?) */
+type Prepared =
+  | { ok: false; status: number; body: Record<string, unknown> }
+  | {
+      ok: true;
+      plan: ReturnType<typeof validateFaculty>["plan"];
+      warnings: ReturnType<typeof validateFaculty>["warnings"];
+      errors: ReturnType<typeof validateFaculty>["errors"];
+    };
+
+/** Shared by check and import: read, validate and plan. Never writes. */
+async function prepare(req: AuthenticatedRequest): Promise<Prepared> {
+  if (!allowed(req)) {
+    return { ok: false, status: 403, body: { code: ErrorCode.AUTH_FORBIDDEN, message: "Access denied" } };
+  }
+  const file = (req as unknown as { file?: { buffer: Buffer; originalname: string } }).file;
+  if (!file?.buffer) {
+    return { ok: false, status: 400, body: { message: "Upload the faculty template (.xlsx)." } };
+  }
+  if (!/\.xlsx$/i.test(file.originalname)) {
+    return {
+      ok: false,
+      status: 400,
+      body: { message: "Only the .xlsx faculty template is accepted. CSV and .xls files are rejected." },
+    };
+  }
+
+  const parsed = await parseFacultyWorkbook(file.buffer);
+  const usernames = parsed.rows.map((r) => r.username);
+  const emails = parsed.rows.map((r) => r.email).filter(Boolean);
+  const [existingProfiles, emailOwners, students] = await Promise.all([
+    prisma.facultyProfile.findMany({
+      where: { username: { in: usernames } },
+      select: { username: true, email: true, role: true },
+    }),
+    prisma.facultyProfile.findMany({
+      where: { email: { in: emails } },
+      select: { username: true, email: true },
+    }),
+    prisma.studentProfile.findMany({
+      where: { username: { in: usernames.map((u) => u.toUpperCase()) } },
+      select: { username: true },
+    }),
+  ]);
+  const { errors, warnings, plan } = validateFaculty(parsed, {
+    existing: new Map(existingProfiles.map((r) => [r.username.toLowerCase(), r])),
+    emails: new Map(emailOwners.map((r) => [r.email.toLowerCase(), r.username.toLowerCase()])),
+    studentUsernames: new Set(students.map((s) => s.username.toLowerCase())),
+  });
+  return { ok: true, plan, warnings, errors };
+}
+
+function rejection(p: Extract<Prepared, { ok: true }>) {
+  return {
+    success: false,
+    ok: false,
+    message: "The file needs fixes before it can be imported.",
+    summary: planSummary(p.plan),
+    errors: p.errors.slice(0, 500),
+    errorCount: p.errors.length,
+    warnings: p.warnings.slice(0, 200),
+  };
+}
+
+/** POST /profile/admin/faculty/check (multipart: file). Reports only; saves nothing. */
+export const checkFacultyWorkbook = async (
+  req: AuthenticatedRequest,
+  res: Response,
+) => {
+  try {
+    const p = await prepare(req);
+    if (!p.ok) return res.status(p.status).json(p.body);
+    if (p.errors.length > 0) return res.json({ ...rejection(p), checked: true });
+    return res.json({
+      success: true,
+      ok: true,
+      checked: true,
+      summary: planSummary(p.plan),
+      errors: [],
+      warnings: p.warnings.slice(0, 200),
+    });
+  } catch (error) {
+    console.error("[faculty-import] check failed:", error);
+    return res.status(500).json({ message: "The check failed. Check the file and try again." });
+  }
+};
+
+/** POST /profile/admin/faculty/import (multipart: file). Validates again, then applies. */
 export const importFacultyWorkbook = async (
   req: AuthenticatedRequest,
   res: Response,
 ) => {
-  if (!allowed(req)) {
-    return res.status(403).json({ code: ErrorCode.AUTH_FORBIDDEN, message: "Access denied" });
-  }
-  const file = (req as unknown as { file?: { buffer: Buffer; originalname: string } }).file;
-  if (!file?.buffer) {
-    return res.status(400).json({ message: "Upload the faculty template (.xlsx)." });
-  }
-  if (!/\.xlsx$/i.test(file.originalname)) {
-    return res.status(400).json({
-      message: "Only the .xlsx faculty template is accepted. CSV and .xls files are rejected.",
-    });
-  }
-  const dryRun = req.body?.dryRun === true || req.body?.dryRun === "true";
-
   try {
-    const parsed = await parseFacultyWorkbook(file.buffer);
-
-    const usernames = parsed.rows.map((r) => r.username);
-    const emails = parsed.rows.map((r) => r.email).filter(Boolean);
-    const [existingProfiles, emailOwners, students] = await Promise.all([
-      prisma.facultyProfile.findMany({
-        where: { username: { in: usernames } },
-        select: { username: true, email: true, role: true },
-      }),
-      prisma.facultyProfile.findMany({
-        where: { email: { in: emails } },
-        select: { username: true, email: true },
-      }),
-      prisma.studentProfile.findMany({
-        where: { username: { in: usernames.map((u) => u.toUpperCase()) } },
-        select: { username: true },
-      }),
-    ]);
-
-    const { errors, warnings, plan } = validateFaculty(parsed, {
-      existing: new Map(existingProfiles.map((r) => [r.username.toLowerCase(), r])),
-      emails: new Map(emailOwners.map((r) => [r.email.toLowerCase(), r.username.toLowerCase()])),
-      studentUsernames: new Set(students.map((s) => s.username.toLowerCase())),
-    });
-    const summary = planSummary(plan);
-
-    if (errors.length > 0) {
-      return res.status(dryRun ? 200 : 400).json({
-        success: false,
-        ok: false,
-        dryRun,
-        message: "The file needs fixes before it can be imported.",
-        summary,
-        errors: errors.slice(0, 500),
-        errorCount: errors.length,
-        warnings: warnings.slice(0, 200),
-      });
-    }
-    if (dryRun) {
-      return res.json({ success: true, ok: true, dryRun: true, summary, errors: [], warnings: warnings.slice(0, 200) });
-    }
+    const p = await prepare(req);
+    if (!p.ok) return res.status(p.status).json(p.body);
+    if (p.errors.length > 0) return res.status(400).json(rejection(p));
 
     const failed: Array<{ username: string; message: string }> = [];
     let created = 0;
     let updated = 0;
 
-    for (const r of plan.create) {
+    for (const r of p.plan.create) {
       const profile = await prisma.facultyProfile.create({
         data: {
           id: randomUUID(),
@@ -170,7 +204,7 @@ export const importFacultyWorkbook = async (
         created += 1;
       }
     }
-    for (const r of plan.update) {
+    for (const r of p.plan.update) {
       await prisma.facultyProfile.update({
         where: { username: r.username },
         data: {
@@ -189,8 +223,8 @@ export const importFacultyWorkbook = async (
       created,
       updated,
       failed,
-      warnings: warnings.slice(0, 200),
-      summary,
+      warnings: p.warnings.slice(0, 200),
+      summary: planSummary(p.plan),
     });
   } catch (error) {
     console.error("[faculty-import] import failed:", error);

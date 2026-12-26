@@ -49,6 +49,7 @@ import {
 } from "../controllers/admin-directory.controller";
 
 import {
+  checkFacultyWorkbook,
   downloadFacultyTemplate,
   importFacultyWorkbook,
 } from "../controllers/faculty-import.controller";
@@ -332,6 +333,12 @@ router.post(
 );
 router.post("/faculty/search", authMiddleware, searchFaculty);
 router.get("/admin/faculty/template", authMiddleware, downloadFacultyTemplate);
+router.post(
+  "/admin/faculty/check",
+  authMiddleware,
+  upload.single("file"),
+  checkFacultyWorkbook,
+);
 router.post(
   "/admin/faculty/import",
   authMiddleware,

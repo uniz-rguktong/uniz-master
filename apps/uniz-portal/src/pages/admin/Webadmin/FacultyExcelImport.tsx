@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FileDown } from "lucide-react";
 import { apiRequest, downloadFile } from "../../../api/apiClient";
-import { FACULTY_IMPORT, FACULTY_TEMPLATE } from "../../../api/endpoints";
+import { FACULTY_CHECK, FACULTY_IMPORT, FACULTY_TEMPLATE } from "../../../api/endpoints";
 import { FileUploader } from "../../../components/ui/FileUploader";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -40,8 +40,10 @@ export default function FacultyExcelImport({ onDone }: { onDone: () => void }) {
     try {
       const body = new FormData();
       body.append("file", file);
-      body.append("dryRun", String(dryRun));
-      const res = await apiRequest<Result>(FACULTY_IMPORT, { method: "POST", body });
+      const res = await apiRequest<Result>(dryRun ? FACULTY_CHECK : FACULTY_IMPORT, {
+        method: "POST",
+        body,
+      });
       const data: Result = res.ok
         ? res.data
         : {
