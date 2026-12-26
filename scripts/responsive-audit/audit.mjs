@@ -164,7 +164,17 @@ function sessionFor(auth) {
   return {};
 }
 
+/**
+ * The audit runs in a sandbox with restricted egress. A request that the
+ * network refuses (net::ERR_FAILED, ERR_ABORTED, DNS, timeouts) says nothing
+ * about layout and changes from run to run, so it must not fail the audit.
+ * HTTP error statuses and real script errors are still reported.
+ */
+const NETWORK_NOISE =
+  /Failed to load resource: net::ERR_(FAILED|ABORTED|NAME_NOT_RESOLVED|CONNECTION_\w+|INTERNET_DISCONNECTED|TIMED_OUT|NETWORK_CHANGED|BLOCKED_BY_\w+|SOCKET_NOT_CONNECTED)/;
+
 function ignoreConsole(text) {
+  if (NETWORK_NOISE.test(text)) return true;
   return /Download the React DevTools|\[vite\]|\[Push\]|favicon|ResizeObserver loop|chrome-extension:|Failed to load resource: the server responded with a status of 404 \(Not Found\).*og\.png/i.test(
     text,
   );
