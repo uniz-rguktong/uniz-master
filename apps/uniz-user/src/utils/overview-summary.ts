@@ -306,6 +306,7 @@ export function studentRegistrationSql(schema: string): string {
     LEFT JOIN ${schema}."Registration" r
       ON r."semesterId" = sem.id AND r."studentId" = $1
     WHERE sem.status::text <> 'DRAFT'
+      AND (sem.batch IS NULL OR sem.batch = '' OR sem.batch = $2)
     GROUP BY sem.id, sem.name, sem.status, sem."academicYear", sem."createdAt"
     ORDER BY sem."academicYear" DESC,
              CASE WHEN sem.name ILIKE '%SEM-2%' THEN 2 ELSE 1 END DESC,

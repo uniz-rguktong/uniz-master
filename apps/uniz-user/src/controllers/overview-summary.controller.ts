@@ -522,6 +522,7 @@ export const getStudentHomeSummary = async (
         branch: true,
         year: true,
         name: true,
+        batch: true,
       },
     });
     if (!profile) {
@@ -565,7 +566,10 @@ export const getStudentHomeSummary = async (
         semester_name: string;
         semester_status: string;
         subject_count: number;
-      }>(studentRegistrationSql(ACADEMICS_SCHEMA), [username]).then(
+      }>(studentRegistrationSql(ACADEMICS_SCHEMA), [
+        username,
+        String(profile.batch || "").toUpperCase(),
+      ]).then(
         (rows) => ({ ok: true as const, row: rows[0] || null }),
         (error: unknown) => ({ ok: false as const, error }),
       ),
