@@ -609,7 +609,7 @@ export default function StudentProfilePage() {
       ) : !userReady ? (
         <ProfileSkeleton />
       ) : (
-        <Panel className="min-[640px]:p-6">
+        <Panel className="rounded-lg bg-tile min-[640px]:p-6">
           <h2 className={overviewSectionTitleClass}>Your profile</h2>
           {/* Centered Avatar and Info */}
           <div className="mt-4 flex items-center gap-4">

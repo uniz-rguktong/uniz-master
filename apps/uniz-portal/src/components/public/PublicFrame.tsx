@@ -9,14 +9,14 @@ export function PublicHeader({
   signInTo?: string;
 }) {
   return (
-    <header className="border-b border-[var(--sb-border)] bg-navy-900">
+    <header className="border-b border-border bg-surface">
       <div className="mx-auto flex h-16 w-full max-w-[1232px] items-center justify-between px-5 min-[821px]:px-10">
-        <Link to="/" aria-label="uniZ home" className="text-white">
-          <Lockup height={36} tone="chrome" />
+        <Link to="/" aria-label="uniZ home" className="flex min-h-11 items-center">
+          <Lockup height={36} />
         </Link>
         <Link
           to={signInTo}
-          className="inline-flex h-11 items-center justify-center rounded-full bg-white px-5 text-dense font-semibold text-navy-900 hover:bg-navy-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-[639px]:h-11"
+          className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-dense font-semibold text-on-primary hover:bg-primary-hover hover:text-on-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Sign in
         </Link>
