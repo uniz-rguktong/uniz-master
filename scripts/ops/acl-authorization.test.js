@@ -33,6 +33,7 @@ describe("academic upload, export, and HOD cache authorization", () => {
       "apps/uniz-academics/src/utils/academic-write-access.ts",
     );
     assert.match(helper, /"webadmin", "dean", "director"/);
+    assert.match(helper, /"results_editor"/);
     assert.equal(helper.includes("student"), false);
   });
 
