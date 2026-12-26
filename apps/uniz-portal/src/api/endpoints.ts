@@ -269,6 +269,9 @@ export const ACADEMIC_FACULTY_ROLE = (id: string) =>
   `${BASE_URL}/academics/faculty/${id}/role`;
 
 // Subject Management (v2)
+export const SUBJECT_TEMPLATE = `${BASE_URL}/academics/subjects/template`;
+export const SUBJECT_IMPORT = (dryRun: boolean) =>
+  `${BASE_URL}/academics/subjects/import${dryRun ? "?dryRun=true" : ""}`;
 export const SUBJECT_BY_ID = (id: string) =>
   `${BASE_URL}/academics/subjects/${id}`;
 

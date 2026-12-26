@@ -78,6 +78,7 @@ import {
 } from "../controllers/faculty.controller";
 import { authMiddleware } from "../middlewares/auth.middleware";
 import multer from "multer";
+import { getSubjectTemplate, importSubjects } from "../controllers/subject-import.controller";
 import { routerRateLimiter } from "../middlewares/router-limiter";
 
 const upload = multer({
@@ -143,6 +144,8 @@ router.post(
 // Subjects
 router.get("/subjects", getSubjects);
 router.post("/subjects/add", addSubject);
+router.get("/subjects/template", getSubjectTemplate);
+router.post("/subjects/import", upload.single("file"), importSubjects);
 router.put("/subjects/:id", updateSubject);
 router.delete("/subjects/:id", deleteSubject);
 
