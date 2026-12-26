@@ -28,8 +28,10 @@ concurrency:
 jobs:
   pages:
     name: Cloudflare Pages
-    # Only main (production, approval-gated) and staging may deploy.
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'
+    # Only main (production, approval-gated) deploys. Staging has no Pages
+    # project or variables yet; re-add `|| github.ref == 'refs/heads/staging'`
+    # when it does.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
     timeout-minutes: 25
