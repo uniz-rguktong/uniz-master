@@ -21,7 +21,6 @@ import {
 import AdminShell from "@/components/admin/AdminShell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
-import { Panel } from "@/components/ui/panel";
 import { Tile } from "@/components/ui/tile";
 import { Table } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -220,13 +219,6 @@ function OverviewSection({
   isHOD: boolean;
   setActiveTab: (t: ActiveTab) => void;
 }) {
-  const summary = [
-    { label: "Email", value: profile?.Email },
-    { label: "Department", value: profile?.Department },
-    { label: "Designation", value: profile?.Designation || "Faculty" },
-    { label: "Contact", value: profile?.Contact || "Not provided" },
-  ];
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -242,18 +234,6 @@ function OverviewSection({
         <Tile icon={Users} label="Branch students" line={`Students in ${profile?.Department || "your department"}`} onClick={() => setActiveTab("students")} />
         <Tile icon={Lock} label="Change password" line="Secure your account" onClick={() => setActiveTab("password")} />
       </div>
-      {!loading && profile ? (
-        <Panel title="Profile">
-          <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {summary.map((field) => (
-              <div key={field.label}>
-                <dt className="text-small text-text-2">{field.label}</dt>
-                <dd className="mt-1 text-body text-text">{field.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </Panel>
-      ) : null}
     </div>
   );
 }

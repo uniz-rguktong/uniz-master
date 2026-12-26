@@ -10,7 +10,7 @@ export default function AdminLayout({
   className?: string;
 }) {
   return (
-    <div className={cn(adminPageClass, "flex-col bg-bg text-text", className)}>
+    <div className={cn(adminPageClass, "flex-col bg-surface-2 text-text", className)}>
       {children}
     </div>
   );

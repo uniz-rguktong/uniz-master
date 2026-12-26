@@ -25,8 +25,8 @@ import {
   HelpCircle,
   ClipboardCheck,
   ShieldCheck,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   Menu,
   X,
 } from "lucide-react";
@@ -67,6 +67,7 @@ interface MainContent {
     | "resetpassword"
     | "security"
     | "dashboard"
+    | "profile"
     | "requestOuting"
     | "requestOutpass"
     | "attendance"
@@ -82,8 +83,6 @@ interface MainContent {
 const ContentSkeleton = ({ content }: { content: MainContent["content"] }) => (
   <StudentPageSkeleton variant={studentContentSkeletonVariant(content)} />
 );
-
-const TAB_BAR_IDS = ["dashboard", "registration", "gradehub", "attendance"];
 
 type NavItem = {
   id: string;
@@ -265,6 +264,7 @@ export default function Sidebar({ content }: MainContent) {
     requestOuting: <RequestComp type="outing" />,
     requestOutpass: <RequestComp type="outpass" />,
     dashboard: <Student />,
+    profile: <Student key="profile" view="profile" />,
     gradehub: <GradeHub />,
     currentSemester: <CurrentSemester />,
     registration: <Registration />,
@@ -278,7 +278,11 @@ export default function Sidebar({ content }: MainContent) {
 
   const pageName =
     navItems.find((item) => item.content === content)?.label ??
-    (content === "notifications" ? "Notifications" : "uniZ");
+    (content === "notifications"
+      ? "Notifications"
+      : content === "profile"
+        ? "Profile"
+        : "uniZ");
 
   const go = (href: string) => {
     setDrawerOpen(false);
@@ -297,11 +301,11 @@ export default function Sidebar({ content }: MainContent) {
         aria-current={active ? "page" : undefined}
         onClick={() => go(item.href)}
         className={cn(
-          "flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-dense transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          "relative flex h-11 w-full items-center gap-3 rounded-sm px-3 text-left text-dense transition-colors min-[821px]:h-10 duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           compact && "justify-center px-0",
           active
-            ? "bg-tint font-semibold text-head"
-            : "font-medium text-text-2 hover:bg-panel hover:text-head",
+            ? "bg-navy-800 font-semibold text-white before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-white"
+            : "font-medium text-navy-300 hover:bg-white/[0.06] hover:text-white",
         )}
       >
         <Icon size={18} strokeWidth={1.75} aria-hidden />
@@ -314,7 +318,7 @@ export default function Sidebar({ content }: MainContent) {
     items.length ? (
       <div>
         {compact ? null : (
-          <p className="px-3 pb-2 pt-6 text-small font-medium text-text-3">
+          <p className="px-3 pb-1 pt-5 text-caption font-medium text-navy-300">
             {name}
           </p>
         )}
@@ -356,10 +360,10 @@ export default function Sidebar({ content }: MainContent) {
       />
       {compact ? null : (
         <div className="min-w-0 flex-1">
-          <p className="truncate text-dense font-semibold text-head">
+          <p className="truncate text-dense font-semibold text-white">
             {userData?.name || "Student"}
           </p>
-          <p className="truncate text-small text-text-3">
+          <p className="truncate text-small text-navy-300">
             {userData?.email || "Student"}
           </p>
         </div>
@@ -370,7 +374,7 @@ export default function Sidebar({ content }: MainContent) {
           setDrawerOpen(false);
           setShowConfirm(true);
         }}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-text-2 hover:bg-tint hover:text-head focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-navy-300 hover:bg-white/[0.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         aria-label="Log out"
       >
         <LogOut size={18} strokeWidth={1.75} aria-hidden />
@@ -382,39 +386,45 @@ export default function Sidebar({ content }: MainContent) {
     <div className="min-h-screen bg-surface-2 text-text">
       <aside
         className={cn(
-          "fixed bottom-0 left-0 top-0 z-40 hidden flex-col border-r border-border bg-surface min-[821px]:flex",
-          collapsed ? "w-[72px]" : "w-[248px]",
+          "fixed bottom-0 left-0 top-0 z-40 hidden flex-col border-r border-[var(--sb-border)] bg-navy-900 min-[821px]:flex",
+          collapsed ? "w-[72px]" : "w-[232px]",
         )}
       >
-        <button
-          type="button"
-          onClick={() => setCollapsed((value) => !value)}
-          className="absolute -right-3 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-text-2 shadow-sm transition-colors hover:bg-tint hover:text-head focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? (
-            <ChevronRight size={16} strokeWidth={2} aria-hidden />
-          ) : (
-            <ChevronLeft size={16} strokeWidth={2} aria-hidden />
-          )}
-        </button>
         <div
           className={cn(
-            "flex h-16 items-center border-b border-border",
+            "flex h-16 items-center border-b border-[var(--sb-div)]",
             collapsed ? "justify-center px-2" : "pl-5 pr-3",
           )}
         >
           {collapsed ? (
             <AppIcon title="uniZ" />
           ) : (
-            <Lockup height={32} title="uniZ" />
+            <Lockup height={32} tone="chrome" title="uniZ" />
           )}
         </div>
         <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Student">
           {navList(collapsed)}
         </nav>
-        <div className="border-t border-border p-3">
+        <div className="space-y-1 border-t border-[var(--sb-div)] p-3">
+          <button
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={cn(
+              "flex h-11 w-full items-center gap-3 rounded-sm px-3 text-dense font-medium text-navy-300 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={18} strokeWidth={1.75} aria-hidden />
+            ) : (
+              <>
+                <PanelLeftClose size={18} strokeWidth={1.75} aria-hidden />
+                <span>Collapse</span>
+              </>
+            )}
+          </button>
           {userFooter(collapsed)}
         </div>
       </aside>
@@ -422,16 +432,16 @@ export default function Sidebar({ content }: MainContent) {
       <div
         className={cn(
           "flex min-h-screen flex-col",
-          collapsed ? "min-[821px]:pl-[72px]" : "min-[821px]:pl-[248px]",
+          collapsed ? "min-[821px]:pl-[72px]" : "min-[821px]:pl-[232px]",
         )}
       >
-        <header className="sticky top-0 z-30 flex h-[60px] items-center gap-1 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)] text-head min-[821px]:hidden">
+        <header className="sticky top-0 z-30 flex h-[60px] items-center gap-1 bg-navy-900 px-2 pt-[env(safe-area-inset-top)] text-white min-[821px]:hidden">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open navigation"
             aria-expanded={drawerOpen}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <Menu size={22} strokeWidth={1.75} aria-hidden />
           </button>
@@ -439,7 +449,7 @@ export default function Sidebar({ content }: MainContent) {
             {pageName}
           </p>
           <NotificationBellButton
-            className="h-11 w-11"
+            tone="chrome"
             active={content === "notifications"}
           />
           <button
@@ -457,7 +467,7 @@ export default function Sidebar({ content }: MainContent) {
           </button>
         </header>
 
-        <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-2 border-b border-border bg-surface px-10 min-[821px]:flex">
+        <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-2 border-b border-border bg-bg px-10 min-[821px]:flex">
           <NotificationBellButton active={content === "notifications"} />
           <button
             type="button"
@@ -489,7 +499,14 @@ export default function Sidebar({ content }: MainContent) {
             </p>
             <button
               type="button"
-              className="flex h-10 w-full items-center rounded-sm px-3 text-left text-dense font-medium text-text-2 hover:bg-tint"
+              className="flex h-11 w-full items-center rounded-sm px-3 text-left text-dense font-medium text-text-2 hover:bg-tint"
+              onClick={() => go("/student/profile")}
+            >
+              Your profile
+            </button>
+            <button
+              type="button"
+              className="flex h-11 w-full items-center rounded-sm px-3 text-left text-dense font-medium text-text-2 hover:bg-tint"
               onClick={() => setShowConfirm(true)}
             >
               Log out
@@ -499,47 +516,13 @@ export default function Sidebar({ content }: MainContent) {
 
         <main
           ref={mainRef}
-          className="flex-1 px-4 py-5 pb-[calc(88px+env(safe-area-inset-bottom))] min-[640px]:px-6 min-[640px]:py-6 min-[821px]:px-10 min-[821px]:py-8 min-[821px]:pb-10"
+          className="flex-1 px-4 py-5 pb-[max(24px,env(safe-area-inset-bottom))] min-[640px]:px-6 min-[640px]:py-6 min-[821px]:px-10 min-[821px]:py-8 min-[821px]:pb-10"
         >
           <Suspense fallback={<ContentSkeleton content={content} />}>
             {contentMap[content] || <Error />}
           </Suspense>
         </main>
       </div>
-
-      <nav
-        aria-label="Quick links"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] min-[821px]:hidden"
-      >
-        {navItems
-          .filter((item) => TAB_BAR_IDS.includes(item.id))
-          .map((item) => {
-            const Icon = item.icon;
-            const active = content === item.content;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => go(item.href)}
-                className={cn(
-                  "flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-caption focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                  active ? "font-semibold text-head" : "font-medium text-text-3",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex h-7 w-14 items-center justify-center rounded-full",
-                    active && "bg-tint",
-                  )}
-                >
-                  <Icon size={20} strokeWidth={1.75} aria-hidden />
-                </span>
-                <span className="max-w-full truncate">{item.label}</span>
-              </button>
-            );
-          })}
-      </nav>
 
       {drawerOpen ? (
         <div
@@ -555,15 +538,15 @@ export default function Sidebar({ content }: MainContent) {
             aria-label="Close navigation"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(86vw,300px)] flex-col border-r border-border bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-lg animate-in slide-in-from-left duration-200">
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-border pl-5 pr-2">
-              <Lockup height={32} title="uniZ" />
+          <aside className="absolute inset-y-0 left-0 flex w-[min(86vw,300px)] flex-col border-r border-[var(--sb-border)] bg-navy-900 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-lg animate-in slide-in-from-left duration-200">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-[var(--sb-div)] pl-5 pr-2">
+              <Lockup height={32} tone="chrome" title="uniZ" />
               <button
                 ref={drawerCloseRef}
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close navigation"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-text-2 hover:bg-tint hover:text-head focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-navy-300 hover:bg-white/[0.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <X size={20} strokeWidth={1.75} aria-hidden />
               </button>
@@ -574,7 +557,7 @@ export default function Sidebar({ content }: MainContent) {
             >
               {navList(false)}
             </nav>
-            <div className="shrink-0 border-t border-border p-3">
+            <div className="shrink-0 border-t border-[var(--sb-div)] p-3">
               {userFooter(false)}
             </div>
           </aside>

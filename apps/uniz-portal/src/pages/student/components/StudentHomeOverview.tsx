@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { portalPrimaryButtonClass } from "@/lib/portal-ui";
 import { STUDENT_HOME_SUMMARY } from "../../../api/endpoints";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -70,9 +71,9 @@ function Metric({
   tone?: "warning";
 }) {
   return (
-    <div className="min-w-0 rounded-lg border border-border bg-tile px-4 py-4 min-[821px]:px-6 min-[821px]:py-5">
+    <div className="min-w-0 bg-tile px-4 py-3 min-[821px]:px-5 min-[821px]:py-4">
       <p className="text-dense text-text-2">{label}</p>
-      <p className="mt-1 font-sans text-[28px] font-semibold leading-9 tracking-[-0.01em] tabular-nums text-head min-[821px]:text-[32px] min-[821px]:leading-10">
+      <p className="mt-1 font-sans text-h2 font-semibold tabular-nums text-head">
         {value}
       </p>
       <p
@@ -186,10 +187,8 @@ export default function StudentHomeOverview() {
   const hasSgpa = data.latestSgpa !== null && data.latestSgpa !== undefined;
   const reg = data.registration;
 
-  const registrationDue = !reg.registered && !reg.empty;
-
   const metrics = (
-    <div className="grid grid-cols-2 gap-3 min-[821px]:grid-cols-4 min-[821px]:gap-4">
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-sm min-[821px]:grid-cols-4">
       <Metric
         label="Attendance"
         value={attendancePct === null ? "—" : `${attendancePct.toFixed(1)}%`}
@@ -245,43 +244,37 @@ export default function StudentHomeOverview() {
       </OverviewTextButton>
     </div>
   ) : (
-    <div
-      className={cn(
-        "flex flex-col gap-3 rounded-lg border p-4 min-[640px]:flex-row min-[640px]:items-center min-[640px]:justify-between min-[821px]:px-6",
-        registrationDue
-          ? "border-navy-900 bg-navy-900 text-white"
-          : "border-border bg-tile text-text-2",
-      )}
-    >
-      <div className="min-w-0">
-        <p
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-tile px-4 py-1 shadow-sm min-[821px]:px-6">
+      <p className="min-w-0 truncate py-2 text-body text-text-2">
+        <span
           className={cn(
-            "text-h3 [overflow-wrap:anywhere]",
-            registrationDue ? "text-white" : "text-head",
+            "mr-2 inline-block h-2 w-2 rounded-full align-middle",
+            reg.registered
+              ? "bg-success"
+              : reg.empty
+                ? "bg-border-strong"
+                : "bg-warning",
           )}
-        >
+          aria-hidden
+        />
+        <span className="font-medium text-head">
           {reg.semesterName || "Registration"}
-        </p>
-        <p
-          className={cn(
-            "mt-1 text-body",
-            registrationDue ? "text-navy-300" : "text-text-2",
-          )}
+        </span>
+        <span className="mx-1.5 text-text-3">·</span>
+        {reg.registered ? "Registered" : reg.label}
+      </p>
+      {!reg.registered && !reg.empty ? (
+        <Link
+          to="/student/registration"
+          className={cn(portalPrimaryButtonClass, "my-1 shrink-0")}
         >
-          {reg.registered ? "Registered" : reg.label}
-        </p>
-      </div>
-      <Link
-        to="/student/registration"
-        className={cn(
-          "inline-flex h-11 shrink-0 items-center justify-center rounded-full px-5 text-dense font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
-          registrationDue
-            ? "bg-white text-navy-900 hover:bg-navy-100 hover:text-navy-900 focus-visible:outline-white"
-            : "border border-head text-head hover:bg-tint focus-visible:outline-ring",
-        )}
-      >
-        {registrationDue ? "Register now" : "View registration"}
-      </Link>
+          Register now
+        </Link>
+      ) : (
+        <OverviewLink to="/student/registration">
+          {reg.registered ? "View registration" : "Registration"}
+        </OverviewLink>
+      )}
     </div>
   );
 
@@ -313,7 +306,7 @@ export default function StudentHomeOverview() {
           {data.latestResults.map((row, index) => (
             <li
               key={`${row.subject}-${index}`}
-              className="flex items-start justify-between gap-3 py-3 first:pt-1"
+              className="flex items-start justify-between gap-3 py-2.5 first:pt-1"
             >
               <span className="min-w-0 break-words text-body text-head">
                 {row.subject}
@@ -341,7 +334,7 @@ export default function StudentHomeOverview() {
       ) : (
         <ul className="divide-y divide-border">
           {data.notifications.slice(0, 3).map((notice) => (
-            <li key={notice.id} className="py-3 first:pt-1">
+            <li key={notice.id} className="py-2.5 first:pt-1">
               <p className="text-body font-medium text-head [overflow-wrap:anywhere]">
                 {notice.title}
               </p>
@@ -363,12 +356,12 @@ export default function StudentHomeOverview() {
   );
 
   return (
-    <div className="min-w-0 space-y-4 min-[821px]:space-y-6">
+    <div className="min-w-0 space-y-4">
       {registrationLine}
       {metrics}
-      <div className="grid grid-cols-1 items-start gap-4 min-[821px]:gap-6 min-[1100px]:grid-cols-12">
-        <div className="min-w-0 min-[1100px]:col-span-7">{results}</div>
-        <div className="min-w-0 min-[1100px]:col-span-5">{notices}</div>
+      <div className="grid grid-cols-1 gap-4 min-[1100px]:grid-cols-12">
+        <div className="grid min-w-0 min-[1100px]:col-span-7">{results}</div>
+        <div className="grid min-w-0 min-[1100px]:col-span-5">{notices}</div>
       </div>
       {trend.length > 0 ? (
         <Suspense

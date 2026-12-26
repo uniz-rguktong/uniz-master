@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRecoilValue } from "recoil";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Camera, Loader2, Pencil } from "lucide-react";
 import { student, studentProfileError } from "../../store";
 import { useIsAuth } from "../../hooks/is_authenticated";
@@ -34,7 +34,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { InlineRetry, overviewSectionTitleClass } from "@/components/ui/overview";
+import { InlineRetry } from "@/components/ui/overview";
 import StudentHomeOverview from "./components/StudentHomeOverview";
 import { Tabs } from "@/components/ui/tabs";
 
@@ -89,7 +89,12 @@ function ProfileSkeleton() {
 //
 //
 
-export default function StudentProfilePage() {
+export default function StudentProfilePage({
+  view = "home",
+}: {
+  view?: "home" | "profile";
+}) {
+  const isProfile = view === "profile";
   useIsAuth();
   const { refetch } = useStudentData();
   const user = useRecoilValue<Student | any>(student);
@@ -102,8 +107,16 @@ export default function StudentProfilePage() {
   const [activeTab, setActiveTab] = useState("personal");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const navigate = useNavigate();
+
   // Effect to handle URL query param for editing
   useEffect(() => {
+    if (!isProfile) {
+      if (searchParams.has("edit") || searchParams.has("tab")) {
+        navigate(`/student/profile?${searchParams}`, { replace: true });
+      }
+      return;
+    }
     if (searchParams.get("edit") === "true") {
       setIsEditing(true);
       // Clear the query param so it doesn't persist
@@ -119,7 +132,7 @@ export default function StudentProfilePage() {
     // Handle tab from query
     const tabParam = searchParams.get("tab");
     if (tabParam) setActiveTab(tabParam);
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, isProfile, navigate]);
 
   // Request State
   const [requestType, setRequestType] = useState<"outing" | "outpass" | null>(
@@ -534,7 +547,18 @@ export default function StudentProfilePage() {
     <div className="flex flex-wrap items-center gap-2">
       {/* Actions - Top Right Absolute Position (Desktop Only) */}
       {/* Mobile Actions */}
-      {isEditing ? (
+      {!isProfile ? (
+        enableOutingsAndOutpasses ? (
+          <Button
+            type="button"
+            variant="primary"
+            disabled={Boolean(user?.has_pending_requests)}
+            onClick={() => setRequestType("outing")}
+          >
+            Request outing
+          </Button>
+        ) : null
+      ) : isEditing ? (
         <>
           <Button type="button" variant="outline" onClick={cancelEdit}>
             Cancel
@@ -549,22 +573,10 @@ export default function StudentProfilePage() {
           </Button>
         </>
       ) : (
-        <>
-          <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
-            <Pencil size={16} strokeWidth={1.75} aria-hidden />
-            Edit profile
-          </Button>
-          {enableOutingsAndOutpasses ? (
-            <Button
-              type="button"
-              variant="primary"
-              disabled={Boolean(user?.has_pending_requests)}
-              onClick={() => setRequestType("outing")}
-            >
-              Request outing
-            </Button>
-          ) : null}
-        </>
+        <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
+          <Pencil size={16} strokeWidth={1.75} aria-hidden />
+          Edit profile
+        </Button>
       )}
     </div>
   );
@@ -575,12 +587,14 @@ export default function StudentProfilePage() {
       {/* Profile Header */}
       <PageHeader
         className={
-          userReady
+          userReady && isProfile
             ? "mb-0 max-[820px]:[&>div:last-child]:hidden"
             : "mb-0"
         }
         title={
-          userReady ? (
+          isProfile ? (
+            "Your profile"
+          ) : userReady ? (
             firstName ? `Welcome back, ${firstName}` : "Welcome back"
           ) : profileFailed ? (
             "Welcome back"
@@ -598,7 +612,7 @@ export default function StudentProfilePage() {
         action={userReady ? headerAction : undefined}
       />
 
-      <StudentHomeOverview />
+      {!isProfile ? <StudentHomeOverview /> : null}
 
       {profileFailed ? (
         <InlineRetry
@@ -606,11 +620,10 @@ export default function StudentProfilePage() {
           body="Your details are unavailable right now."
           onRetry={() => refetch()}
         />
-      ) : !userReady ? (
+      ) : !isProfile ? null : !userReady ? (
         <ProfileSkeleton />
       ) : (
-        <Panel className="rounded-lg bg-tile min-[640px]:p-6">
-          <h2 className={overviewSectionTitleClass}>Your profile</h2>
+        <Panel className="rounded-lg bg-tile shadow-sm min-[640px]:p-6">
           {/* Centered Avatar and Info */}
           <div className="mt-4 flex items-center gap-4">
             {/* Avatar with upload state */}

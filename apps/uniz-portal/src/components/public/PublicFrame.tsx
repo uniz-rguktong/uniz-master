@@ -9,14 +9,14 @@ export function PublicHeader({
   signInTo?: string;
 }) {
   return (
-    <header className="border-b border-border bg-surface">
+    <header className="border-b border-[var(--sb-border)] bg-navy-900">
       <div className="mx-auto flex h-16 w-full max-w-[1232px] items-center justify-between px-5 min-[821px]:px-10">
-        <Link to="/" aria-label="uniZ home" className="flex min-h-11 items-center">
-          <Lockup height={36} />
+        <Link to="/" aria-label="uniZ home" className="text-white">
+          <Lockup height={36} tone="chrome" />
         </Link>
         <Link
           to={signInTo}
-          className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-dense font-semibold text-on-primary hover:bg-primary-hover hover:text-on-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex h-11 items-center justify-center rounded-full bg-white px-5 text-dense font-semibold text-navy-900 hover:bg-navy-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-[639px]:h-11"
         >
           Sign in
         </Link>
@@ -27,15 +27,15 @@ export function PublicHeader({
 
 export function PublicFooter() {
   return (
-    <footer className="mt-16 border-t border-[var(--sb-border)] bg-navy-900 text-white">
-      <div className="mx-auto flex w-full max-w-[1232px] flex-col gap-6 px-5 py-10 min-[821px]:flex-row min-[821px]:items-end min-[821px]:justify-between min-[821px]:px-10">
+    <footer className="mt-10 border-t border-[var(--sb-border)] bg-navy-900 text-white">
+      <div className="mx-auto flex w-full max-w-[1232px] flex-col gap-3 px-5 py-4 min-[821px]:flex-row min-[821px]:items-end min-[821px]:justify-between min-[821px]:px-10">
         <div>
-          <Lockup height={40} tone="chrome" title="uniZ" />
-          <p className="mt-4 max-w-[360px] text-dense leading-[22px] text-navy-300">
+          <Lockup height={32} tone="chrome" title="uniZ" />
+          <p className="mt-1 max-w-[360px] text-dense leading-[22px] text-navy-300">
             Rajiv Gandhi University of Knowledge Technologies, Ongole.
           </p>
         </div>
-        <nav className="flex flex-wrap items-center gap-x-6 gap-y-3 text-dense text-navy-300">
+        <nav className="flex flex-wrap gap-x-6 text-dense text-navy-300 [&>a]:flex [&>a]:min-h-11 [&>a]:items-center">
           <Link to="/student/signin" className="hover:text-white">
             Student sign in
           </Link>
@@ -51,7 +51,7 @@ export function PublicFooter() {
         </nav>
       </div>
       <div className="border-t border-navy-700">
-        <p className="mx-auto w-full max-w-[1232px] px-5 py-5 text-small text-navy-300 min-[821px]:px-10">
+        <p className="mx-auto w-full max-w-[1232px] px-5 py-3 text-small text-navy-300 min-[821px]:px-10">
           © {new Date().getFullYear()} uniZ · RGUKT Ongole ·{" "}
           <a
             href="https://gradelite.sreecharandesu.in"

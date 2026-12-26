@@ -223,7 +223,7 @@ export default function Admin() {
 
   return (
     <AdminLayout>
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-end gap-2 border-b border-border bg-bg px-4 min-[821px]:px-10">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-end gap-2 border-b border-border bg-surface px-4 min-[821px]:px-10">
         <Button variant="ghost" size="icon" aria-label="Profile" onClick={() => navigate("/admin/profile")}>
           <UserCircle size={18} />
         </Button>

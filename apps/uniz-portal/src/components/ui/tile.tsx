@@ -37,7 +37,7 @@ export function Tile({
     </>
   );
   const classes = cn(
-    "flex min-h-[196px] flex-col rounded-lg border border-border bg-tile px-6 pb-6 pt-7 text-left transition-colors duration-150 hover:bg-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-[821px]:min-h-[208px]",
+    "flex min-h-[196px] flex-col rounded-lg border border-border bg-tile px-6 pb-6 pt-7 text-left shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-[821px]:min-h-[208px]",
     className,
   );
   if (href) {
@@ -80,7 +80,7 @@ export function StatTile({
   return (
     <div
       className={cn(
-        "flex min-h-[104px] flex-col rounded-lg border border-border bg-tile p-4 min-[821px]:min-h-[148px] min-[821px]:p-6",
+        "flex min-h-[104px] flex-col rounded-lg border border-border bg-tile p-4 shadow-sm min-[821px]:min-h-[148px] min-[821px]:p-6",
         className,
       )}
     >
