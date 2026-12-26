@@ -38,11 +38,24 @@ export interface GradeSummary {
 
 const YEAR_SEMESTER = /(?:^|-)E(\d+)-SEM-?(\d+)$/i;
 
-/** Zero-based rank of an `O21-E3-SEM-2` style semester id. */
+/**
+ * Academic-year semester ids such as `AY-2026-27-O21-SEM-1`. The batch's year
+ * of study follows from the calendar: E1 starts two years after the batch's
+ * admission year (O21 -> E1 in 2023-24, E4 in 2026-27).
+ */
+const ACADEMIC_YEAR_SEMESTER = /^AY-(\d{4})-\d{2}-[A-Z](\d{2})-SEM-?(\d+)$/i;
+
+/** Zero-based rank of an `O21-E3-SEM-2` or `AY-2026-27-O21-SEM-1` semester id. */
 export function semesterRank(semesterId: string): number | null {
-  const match = YEAR_SEMESTER.exec(semesterId || "");
-  if (!match) return null;
-  return (Number(match[1]) - 1) * 2 + (Number(match[2]) - 1);
+  const id = semesterId || "";
+  const match = YEAR_SEMESTER.exec(id);
+  if (match) return (Number(match[1]) - 1) * 2 + (Number(match[2]) - 1);
+
+  const academic = ACADEMIC_YEAR_SEMESTER.exec(id);
+  if (!academic) return null;
+  const studyYear = Number(academic[1]) - (2000 + Number(academic[2])) - 1;
+  if (studyYear < 1) return null;
+  return (studyYear - 1) * 2 + (Number(academic[3]) - 1);
 }
 
 /**
@@ -83,6 +96,10 @@ export function matchesSemesterSelection(
     }
     return selectedRank === gradeRank;
   }
+
+  // An id we cannot place on the E1..E4 timeline must not leak into every
+  // year's view through the semester-suffix fallback below.
+  if (selectedRank != null && year) return false;
 
   const normalizedSemester = String(semester || "").toUpperCase();
   if (normalizedSemester) {
