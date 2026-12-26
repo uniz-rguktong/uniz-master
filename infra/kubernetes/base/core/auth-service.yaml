@@ -83,7 +83,7 @@ spec:
     name: uniz-auth-service
   # bcrypt is CPU-heavy. Max 3 on the single 4-vCPU node, at 60% of 200m.
   minReplicas: 1
-  maxReplicas: 3
+  maxReplicas: 5
   metrics:
     - type: Resource
       resource:
